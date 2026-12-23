@@ -10,3 +10,8 @@ Let `c, C, A` be the constants of `growth`; we may take `A ≥ 1`, `B = A + 1`.
    `(2/π) r - B`. Then `2r ≤ C''`: `G` is bounded.
 4. **`exists_gap_le`.** `δ` from `separated`. If a gap `(l n, l(n+1))` has length `g`, its middle point is at distance `g/2` from the zeros (all are `l k`), so `g ≤ 2G`.
 5. **`isSineType_sin`.** `|sin πz|² = sin²πx + sinh²πy`; zeros `ℤ`, derivative `±π`; for `|y| > 1`, `sinh(π|y|) ≥ e^{π|y|}/4` and `|sin πz| ≤ cosh πy ≤ e^{π|y|}`.
+
+## Implementation notes
+* In step 3 the mean of `|Im z|` on the circle is bounded below by `r/2 - B` (from `|sin θ| ≥ sin² θ`) instead of `(2/π) r - B`.
+* In step 2 the reduction is to a positive lower bound of `|S|` on `|Im z| ≤ A`, away from the zeros; the sequence satisfies `|S(z_n)| < 1/(n+1)`.
+* No result of M01 or M02 is needed.

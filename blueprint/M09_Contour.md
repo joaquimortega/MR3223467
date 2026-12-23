@@ -11,3 +11,7 @@ Dependencies: Mathlib (`Complex.integral_boundary_rect_eq_zero_of_differentiable
 3. **`exists_block`.** Let `T_c(z) = lineCauchy q c z`. For `c₁ ≤ c < c' ≤ c₂` and `Re z ∉ {c, c'}`: apply 1 to `G(ζ) = 1/(q(ζ)(ζ-z))` in the strip `[c, c']`, with `P = {z}`, `r = 1/q(z)` if `c < Re z < c'` (then `H(ζ) = dslope (1/q) z ζ`), and `P = ∅` otherwise. Result: `T_{c'}(z) - T_c(z) = 1_{c < Re z < c'}`.
    So `T_c(z) + 1_{Re z > c}` does not depend on `c`. Define `Φ(z) = T_{c₂}(z)` for `Re z < c₂` and `T_{c₁}(z) + 1` for `Re z ≥ c₂`. Near a point with `Re z < c₂` it is `T_{c₂}`, near a point with `Re z > c₁` it is `T_{c₁} + 1`: entire. This replaces the Sokhotskii–Plemelj formula (N-15), and it is what the paper itself does on p. 320 when it moves the lines.
 4. **`norm_lineCauchy_le`**: `|ζ - z| ≥ |Re z - c|` and `∫ A e^{-b|t|}dt = 2A/b`.
+
+## Implementation notes
+* All statements proved as in the blueprint. The limit of `∫_{-T}^{T} dt/(c + it - p)` is computed with the complex primitive `arctan((t-β)/u) - (i/2) log(u² + (t-β)²)`.
+* Step 3 is split into the private lemmas `differentiableAt_lineCauchy` and `lineCauchy_add_ite_eq`.
