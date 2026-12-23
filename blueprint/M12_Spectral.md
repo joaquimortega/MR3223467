@@ -10,3 +10,10 @@ Dependencies: M01; AnalysisToolkit `PaleyWiener.Spectrum` (`IsExpTypeLE.integral
 4. **Lemma 2.** If `τ = 0` take `f₁ = f`, `f₂ = 0`. Let `b = min(ε,τ)/(2π)`, `φ ∈ C_c^∞((-b,b))`, `φ = 1` on `(-b/2, b/2)`, `Φ(x) = φ̂(-x)`, `∫Φ = φ(0) = 1`. `f' ⋆ Φ` is the restriction of `G ∈ B_{2πb}` (1). `f₁(z) = (f⋆Φ)(0) + ∫₀^z G`: entire, `f₁' = G`, so `f₁ ∈ B¹_{2πb}`, of type at most `ε` and at most `τ`, and `f₁ = f⋆Φ` on `ℝ` (same derivative). `f₂ = f - f₁ ∈ B¹_τ`.
    `f₂` has the spectral gap `b/2`: for `η` supported in `(-b/2, b/2)`, `∫(f⋆Φ)𝓕η = ∫f (Φ̌ ⋆ 𝓕η) = ∫ f 𝓕(φη) = ∫f𝓕η` (Fubini, linear growth against Schwartz functions). By Lemma 3 `f₂ ∈ B_τ`.
    *Shorter* (N-20): `|f - f⋆Φ| ≤ ‖f'‖∫|t||Φ(t)|dt` directly, without Lemma 3. Use this in Lean if the proof of the paper needs much more; Lemma 3 is proved in any case.
+
+## Implementation notes
+
+* Step 1: no case `b = 0` is needed. The decay of the kernel comes from `(2πiz)² K = K_{φ''}`.
+* Step 3: no partition of unity is needed, since `ψ = c₁ - c₀` with cut-offs `c₀` (near `0`) and `c₁` (beyond the band),
+  so `χ_R - ψ = c₀ + (χ_R - c₁)`.
+* Step 4: the shorter argument (N-20) is used.
