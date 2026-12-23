@@ -46,8 +46,6 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 **N-12 (Claim 10).** The formula with the infimum extends real data. For complex data with the same constant we use the affine interpolation in the gaps of `Λ`.
 
-**N-26 (Lemma 2).** In the proof, "`f₁ = Φ ⋆ f'`" and "`f₂ = Ψ ⋆ f'`" are the derivatives `f₁'`, `f₂'`.
-
 ## C. Simplifications
 
 **N-09 (Claim 9).** One removed point is enough in the proof that `ρ_Λ(ξ) > 0`; the paper removes three.
