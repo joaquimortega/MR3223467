@@ -8,7 +8,7 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 **N-06 (proof of Theorem 3).** "We still have `D⁻(Σ) > 1`" should be `D⁻(Σ') > 1`.
 
-**N-07 (Claim 6).** The estimate of the residual by `‖F_p‖/5` gives a geometric series only if `K₀ < 5`. The number `ε` has to be chosen after `K₀`; then the residual is at most `q‖a‖` with `q < 1`. The separation of the cases `λ_{k+1} - λ_k < 1/10π` and `≥ 1/10π` is then not needed. In the formulas of the second case there are misprints (the denominators, `‖F‖` for `‖F_p‖`).
+**N-07 (Claim 6).** The estimate of the residual by `‖F_p‖/5` gives a geometric series only if `K₀ < 5`. The number `ε` has to be chosen after `K₀`; then the residual is at most `q‖a‖` with `q < 1`. The separation of the cases `λ_{k+1} - λ_k < 1/10π` and `≥ 1/10π` is then not needed. In the formula of the second case the last term has a wrong sign and a wrong denominator (`μ_k - λ_k`, which is `0`, for `μ_{k+1} - μ_k`), and there is `‖F‖` for `‖F_p‖`.
 
 **N-10 (Claims 7 and 9).** The two claims are for one sequence `Λ`, but on p. 313 they are applied to all the sequences `Λ ∪ {ξ₊(λ)}`, `λ ∈ Λ`, and the constants must not depend on `λ`. We prove both with constants that depend only on the separation, the interpolation constant and the distances. The constant of Claim 7 depends also on an upper bound for `dist(ξ, Λ)`.
 
@@ -16,7 +16,7 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 **N-13 (Section 4, Lemma 1).** (a) The lines `γ_k = λ_k + α/10 + iℝ` must stay away from all the zeros of `S`, also from the additional ones; `α` is only the separation constant of `Λ`. We choose the lines with the pigeonhole principle. (b) (10) holds if `d_k = 0`. After the normalization `Φ_k(0) = 0` only (11) is true, and the series (12) solves the interpolation problem up to an additive constant. (c) One function `S` is enough for all `λ`: `S_λ(z) = S(z)(z - λ - i)/(z - σ)`, `σ` an additional zero near `λ`.
 
-**N-14 ((13) and the set `E`).** `E = {|x - (λ_k + α/10)| < α/20}` contains the points `γ_k ∩ ℝ`, so its distance to the lines is not positive; `{|x - λ_k| < α/20}` is meant. In "`inf mes(E ∪ (x, x+L))`" the union should be an intersection, and the infimum positive. The series converges uniformly on compact sets with bounded partial sums, not uniformly on `E`.
+**N-14 ((13) and the set `E`).** `E = {|x - (λ_k + α/10)| < α/20}` contains the points `γ_k ∩ ℝ`, so its distance to the lines is not positive; `{|x - λ_k| < α/20}` is meant. In "`inf mes(E ∪ (x, x+L))`" the union should be an intersection, and the infimum positive. The series converges uniformly on compact sets with bounded partial sums, not uniformly on `E`. The coefficients `b(λ_k)` are missing in `∑ Φ_k'`.
 
 **N-16 (splitting, end of Section 4).** `dist(Γ₁, Γ₂) > 0` and `inf_{Γ₂}|S| > 0` cannot be obtained in general: `Λ` may have pairs of points as close as we want. What is true and enough is `|S(μ)| ≥ c min(1, dist(μ, Γ₁))` for `μ ∈ Γ₂`, because `|a(μ) - H₁(μ)| ≤ C dist(μ, Γ₁)`.
 
@@ -30,7 +30,7 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 **N-22 (Claim 13).** "Refer to [1]": Beurling's theorem is for functions that are already bounded on `ℝ`. Here `f'` has a priori linear growth. One multiplies by `sin(εz)/(εz)` and uses that `D⁻(B) > 1` leaves room for a larger type.
 
-**N-23 (last example).** `(1 - ε)ℤ` has density `1/(1 - ε) > 1` and is not interpolating. It should be `(1 - ε)⁻¹ℤ`.
+**N-23 (last example).** `(1 - ε)ℤ` has density `1/(1 - ε) > 1` and is not interpolating. It should be `(1 - ε/2)⁻¹ℤ` (with `ε/2`, because the inequality is strict).
 
 **N-24 (choice of `α_n`).** The lines `γ_n` must stay away from `0` as well, because of the factor `1/ζ`. In the proof of Claim 12 the set should be the points `z ∈ K` with `dist(z, ⋃γ_n) > κ/2`.
 
@@ -45,6 +45,8 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 **N-08 (Claim 6).** Which point of a pair is moved is not important; we move the right one.
 
 **N-12 (Claim 10).** The formula with the infimum extends real data. For complex data with the same constant we use the affine interpolation in the gaps of `Λ`.
+
+**N-26 (Lemmas 2 and 3).** The spectrum of `f` may contain the endpoints `±π`, so the smooth functions `φ`, `φ + ψ` must have the given values in a neighbourhood of `[-π, π]` (without the gap), not only on the interval.
 
 ## C. Simplifications
 
