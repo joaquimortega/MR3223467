@@ -270,7 +270,7 @@ namespace BandLip
 variable {S : ℂ → ℂ} {l : ℤ → ℝ} {a b : ℤ → ℂ}
 
 /-- **The Hilbert transform of a trace**: for `f ∈ B¹_π` the limit (16) is
-`f(x)/S(x) - f(0)/S(0)`. (The paper has this for `f₁` with a slip in the final formula.) -/
+`f(x)/S(x) - f(0)/S(0)`. -/
 theorem IsSineTypeSeq.tendsto_hilbertSum (h : IsSineTypeSeq S l) {f : ℂ → ℂ}
     (hf : MemLip Real.pi f) {x : ℝ} (hx : ∀ n, x ≠ l n) :
     Tendsto (hilbertSum S l (fun n ↦ f (l n)) x) atTop (𝓝 (f x / S x - f 0 / S 0)) := by
