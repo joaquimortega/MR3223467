@@ -49,7 +49,8 @@ theorem theorem4 {S : ℂ → ℂ} (hS : IsSineType S) {l : ℤ → ℝ} (hl : S
       Tendsto (fun N : ℕ ↦ hilbertSum S l a x N - a (lastBefore l x) / S x) atTop
         (𝓝 (regHilbert S l a x))) ∧
     ((∃ f : ℂ → ℂ, MemLip Real.pi f ∧ ∀ n, f (l n) = a n) ↔
-      ∃ M : ℝ, ∀ β ∈ B, ‖regHilbert S l a β‖ ≤ M) := by
-  sorry
+      ∃ M : ℝ, ∀ β ∈ B, ‖regHilbert S l a β‖ ≤ M) :=
+  have h : IsSineTypeSeq S l := ⟨hS, hl, hz, h0⟩
+  ⟨fun _ hx ↦ h.exists_tendsto_regHilbert ha hx, h.exists_memLip_iff hB hBl hD ha⟩
 
 end BandLip

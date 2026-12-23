@@ -6,11 +6,9 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 **N-04 (Claim 4).** As printed, with only a bound for the Hausdorff distance of `Γ₂` and `Γ₂'`, the claim is false: `Γ₁ = ∅`, `Γ₂ = ℤ`, `Γ₂' = ℤ ∪ (ℤ + δ)`. For small `δ` the distance is `δ`, `K(Γ₂) = ∞`, but `K(Γ₂')` stays bounded, because a double point gives the derivative as well. It is true if the points of `Γ₂` are moved one by one (a bijection with displacement at most `ε`), or if `2ε` is less than the separation constants of `Γ₂` and `Γ₂'`. This is the way the paper uses it. The same bijection is needed for the densities.
 
-**N-06 (proof of Theorem 3).** "We still have `D⁻(Σ) > 1`" should be `D⁻(Σ') > 1`.
-
 **N-07 (Claim 6).** The estimate of the residual by `‖F_p‖/5` gives a geometric series only if `K₀ < 5`. The number `ε` has to be chosen after `K₀`; then the residual is at most `q‖a‖` with `q < 1`. The separation of the cases `λ_{k+1} - λ_k < 1/10π` and `≥ 1/10π` is then not needed. In the formula of the second case the last term has a wrong sign and a wrong denominator (`μ_k - λ_k`, which is `0`, for `μ_{k+1} - μ_k`), and there is `‖F‖` for `‖F_p‖`.
 
-**N-10 (Claims 7 and 9).** The two claims are for one sequence `Λ`, but on p. 313 they are applied to all the sequences `Λ ∪ {ξ₊(λ)}`, `λ ∈ Λ`, and the constants must not depend on `λ`. We prove both with constants that depend only on the separation, the interpolation constant and the distances. The constant of Claim 7 depends also on an upper bound for `dist(ξ, Λ)`.
+**N-10 (Claims 7 and 9).** The two claims are for one sequence `Λ`, but on p. 314 they are applied to all the sequences `Λ ∪ {ξ₊, ξ₋, ξ₁}` that belong to the points `λ ∈ Λ`, and the constants must not depend on `λ`. We prove both with constants that depend only on the separation, the interpolation constant and the distances. In our proof the constant of Claim 7 depends also on an upper bound for `dist(ξ, Λ)`.
 
 **N-11 (Claim 9).** `H_n(0) → 0` needs a point of `Λ_n` at bounded distance of `0`, or a better decay of `G`. If the limit sequence is empty there is no such point. With three auxiliary points in place of two, `G(x) = O(x⁻²)` and the argument is complete.
 
@@ -20,9 +18,9 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 **N-16 (splitting, end of Section 4).** `dist(Γ₁, Γ₂) > 0` and `inf_{Γ₂}|S| > 0` cannot be obtained in general: `Λ` may have pairs of points as close as we want. What is true and enough is `|S(μ)| ≥ c min(1, dist(μ, Γ₁))` for `μ ∈ Γ₂`, because `|a(μ) - H₁(μ)| ≤ C dist(μ, Γ₁)`.
 
-**N-17 ((26), (30)).** The kernel in `I_n` should be `1/(ζ - z) - 1/ζ`, as in (24); with the printed one the sign is the opposite. In (30) the term with `χ_n(x)` should have a minus sign, and be multiplied by `S'(x)`. The residue at `0` is missing: for `α_n < 0` there is one more term `S'(x)/S(0)`.
+**N-17 ((26), (30)).** The kernel in `I_n` should be `1/(ζ - z) - 1/ζ`, as in (24); with the printed one the sign is the opposite. With the corrected kernel, the term with `χ_n(x)` in (30) has a minus sign and the factor `S'(x)`. The residue at `0` is missing: for `α_n < 0` there is one more term `S'(x)/S(0)`.
 
-**N-18 ((31)–(34)).** The factor `S'(x)` is missing, and by N-17 there is an additional constant `a_{k₀+1}/S(0)`, `λ_{k₀} < 0 < λ_{k₀+1}`. Neither changes the conclusion, because `S'` is bounded on `ℝ`.
+**N-18 ((31)–(34)).** The factor `S'(x)` is missing, and by N-17 there is an additional constant `a_{k₀+1}/S(0)`, `λ_{k₀} < 0 < λ_{k₀+1}`. Neither changes the conclusion, because `S'` is bounded on `ℝ`. Harmless misprints: `χ_{N+1}` for `χ_N` in (33); `a_N` for `a_{N+1}` in `B₃`; in `B₂ + a_{-N}χ_{-N} = I_{-N}` the factors `1/S(x)` and `-a_{-N}/S'(x)` are missing.
 
 **N-19 ((33), (34)).** If `γ_k < x < γ_{k+1}`, the non-zero term of `∑ a_n(χ_{n-1}(x) - χ_n(x))` is `a_{k+1}`, not `a_k`. The difference `(a_{k+1} - a_k)/S(x)` is bounded on `B`, so Theorem 4 is true with the definition (17).
 
@@ -36,9 +34,9 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 ## B. Clarifications
 
-**N-02 (Claim 2).** `F' ∈ B¹_π` should be `F' ∈ B_π`.
+**N-03 (Claim 3).** The claim assumes two points of `Λ \ M` near each point of `M`. This is necessary: to compare the divided difference at `x ≠ y` we need two *different* neighbours. The constant `10` can be `π`.
 
-**N-03 (Claim 3).** The claim needs two points of `Λ` near each point of `M`: to compare the divided difference at `x ≠ y` we need two *different* neighbours. The constant `10` can be `π`.
+**N-06 (proof of Theorem 3).** "We still have `D⁻(Σ) > 1`" should be `D⁻(Σ') > 1`.
 
 **N-05 (Theorem 3).** The zeros of `G'` are counted with multiplicity. We choose them as different points: a double point of the limit sequence, or a point given by Rolle's theorem strictly between two different ones.
 

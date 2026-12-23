@@ -26,7 +26,17 @@ theorem integral_verticalLine_sub_integral_verticalLine {G H : ℂ → ℂ} {c�
     (P : Finset ℂ) (hP : ∀ p ∈ P, c₁ < p.re ∧ p.re < c₂) (r : ℂ → ℂ)
     (hH : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → DifferentiableAt ℂ H z)
     (hG : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → z ∉ P → G z = H z + ∑ p ∈ P, r p / (z - p))
-    {C T : ℝ} (hT : 0 < T)
+    {C T : ℝ}
+    (hdecay : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → T ≤ |z.im| → ‖G z‖ ≤ C / z.im ^ 2) :
+    (∫ t : ℝ, G (c₂ + t * I)) - ∫ t : ℝ, G (c₁ + t * I) = 2 * Real.pi * ∑ p ∈ P, r p := by
+  sorry
+
+/-- The residue theorem in the strip, with the residues at the simple poles given as limits. -/
+theorem integral_verticalLine_sub_integral_verticalLine_of_tendsto {G : ℂ → ℂ} {c₁ c₂ : ℝ}
+    (hc : c₁ < c₂) (P : Finset ℂ) (hP : ∀ p ∈ P, c₁ < p.re ∧ p.re < c₂) (r : ℂ → ℂ)
+    (hG : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → z ∉ P → DifferentiableAt ℂ G z)
+    (hr : ∀ p ∈ P, Tendsto (fun z ↦ (z - p) * G z) (𝓝[≠] p) (𝓝 (r p)))
+    {C T : ℝ}
     (hdecay : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → T ≤ |z.im| → ‖G z‖ ≤ C / z.im ^ 2) :
     (∫ t : ℝ, G (c₂ + t * I)) - ∫ t : ℝ, G (c₁ + t * I) = 2 * Real.pi * ∑ p ∈ P, r p := by
   sorry

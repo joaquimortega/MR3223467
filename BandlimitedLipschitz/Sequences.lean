@@ -28,7 +28,7 @@ theorem IsSeparated.mono (h : IsSeparated Γ) (hs : Λ ⊆ Γ) : IsSeparated Λ 
   sorry
 
 /-- A separated set and a point at positive distance. -/
-theorem IsSeparated.insert (h : IsSeparated Λ) (ξ : ℝ) : IsSeparated (insert ξ Λ) := by
+protected theorem IsSeparated.insert (h : IsSeparated Λ) (ξ : ℝ) : IsSeparated (insert ξ Λ) := by
   sorry
 
 theorem IsSeparated.finite_inter_Icc (h : IsSeparated Λ) (x y : ℝ) : (Λ ∩ Icc x y).Finite := by
@@ -40,7 +40,7 @@ def secondPoints (Λ : Set ℝ) (η : ℝ) : Set ℝ :=
 
 /-- If every interval of length `2η` has at most two points of `Λ`, the second points of the close
 pairs and the other points are two `η`-separated sequences. -/
-theorem separated_diff_secondPoints (hη : 0 < η)
+theorem separated_diff_secondPoints
     (h : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) :
     (∀ x ∈ Λ \ secondPoints Λ η, ∀ y ∈ Λ \ secondPoints Λ η, x ≠ y → η ≤ |x - y|) ∧
       ∀ x ∈ secondPoints Λ η, ∀ y ∈ secondPoints Λ η, x ≠ y → η ≤ |x - y| := by

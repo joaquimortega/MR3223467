@@ -66,7 +66,7 @@ theorem upperDensity_shiftSecond (hε : 0 < ε) (hεη : 2 * ε ≤ η)
 
 /-- **Claim 6.** If `ε` is small, moving the second point of each close pair by `ε` gives an
 interpolating sequence. -/
-theorem IsInterpolating.shiftSecond (hτ : 0 < τ) (h : IsInterpolating τ Λ) (hη : 0 < η)
+protected theorem IsInterpolating.shiftSecond (hτ : 0 < τ) (h : IsInterpolating τ Λ) (hη : 0 < η)
     (h2 : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) :
     ∃ ε₀ : ℝ, 0 < ε₀ ∧ ∀ ε : ℝ, 0 < ε → ε < ε₀ → IsInterpolating τ (shiftSecond Λ η ε) := by
   sorry

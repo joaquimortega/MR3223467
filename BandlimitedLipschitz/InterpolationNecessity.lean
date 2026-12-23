@@ -31,13 +31,13 @@ def SepWith (Λ : Set ℝ) (δ : ℝ) : Prop :=
 def ultraLimit {ι : Type*} (𝒰 : Ultrafilter ι) (L : ι → Set ℝ) : Set ℝ :=
   {x | ∀ ε : ℝ, 0 < ε → ∀ᶠ i in (𝒰 : Filter ι), ∃ y ∈ L i, |y - x| < ε}
 
-theorem SepWith.ultraLimit {ι : Type*} {𝒰 : Ultrafilter ι} {L : ι → Set ℝ}
+protected theorem SepWith.ultraLimit {ι : Type*} {𝒰 : Ultrafilter ι} {L : ι → Set ℝ}
     (h : ∀ i, SepWith (L i) δ) : SepWith (ultraLimit 𝒰 L) δ := by
   sorry
 
 /-- **Claim 8**, for limits of sequences along an ultrafilter and for a family of sequences: the
 form that the proof of Claim 9 needs. -/
-theorem InterpWith.ultraLimit {ι : Type*} {𝒰 : Ultrafilter ι} {L : ι → Set ℝ} (hτ : 0 ≤ τ)
+protected theorem InterpWith.ultraLimit {ι : Type*} {𝒰 : Ultrafilter ι} {L : ι → Set ℝ} (hτ : 0 ≤ τ)
     (hδ : 0 < δ) (hs : ∀ i, SepWith (L i) δ) (h : ∀ i, InterpWith τ (L i) K) :
     InterpWith τ (ultraLimit 𝒰 L) K := by
   sorry
@@ -56,7 +56,7 @@ theorem IsInterpolating.exists_ne_zero (hτ : 0 < τ) (h : IsInterpolating τ Λ
   sorry
 
 /-- An interpolating sequence and one more point are an interpolating sequence. -/
-theorem IsInterpolating.insert (hτ : 0 < τ) (h : IsInterpolating τ Λ) (hΛ : IsSeparated Λ)
+protected theorem IsInterpolating.insert (hτ : 0 < τ) (h : IsInterpolating τ Λ) (hΛ : IsSeparated Λ)
     (ξ : ℝ) : IsInterpolating τ (insert ξ Λ) := by
   sorry
 

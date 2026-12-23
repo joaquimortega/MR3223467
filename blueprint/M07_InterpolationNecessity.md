@@ -22,3 +22,6 @@ Dependencies: M01–M06.
    Bound: for `|x-λ| ≥ α`, `|x-ξ| ≥ (3/4)|x-λ|` for the three points and `|g(x)| ≤ M|x-ξ₋|`, so `|f(x)| ≤ 2cM/|x-λ|²`. For `|x-λ| < α`: the maximum principle on the disc `|z-λ| ≤ 2α`, on whose boundary the factors are `≥ α` and `|g(z)| ≤ 4αMe^{2τα}`. Or: three divided differences, `|dslope| ≤ sup|·'|`, each bounded by Bernstein.
 10. **`exists_memBernstein`** (p. 313). For finite `T ⊆ Λ` let `F_T = ∑_{λ∈T} b(λ) f_λ`, `|F_T(x)| ≤ M ∑_λ C/(1+|x-λ|²) ≤ C'` uniformly in `x` and `T` (`Λ` separated: AnalysisToolkit `IsSeparatedFor.exists_tsum_one_add_dist_rpow_le` or `sum_inv_sq_le_of_separated`). `F_T = b` on `T`. A limit along an ultrafilter on finite subsets finer than `atTop` interpolates `b`.
 11. **Necessity.** `Λ` interpolating: Claim 5 gives `2η`; Claim 6 a separated interpolating `shiftSecond Λ η ε` with the same `D⁺`; 10 and `beurling_interpolation` give `D⁺ < τ/π`.
+
+**Degenerate cases.** `InterpWith τ Λ K` implies `0 ≤ K` (`InterpWith.nonneg`), so negative constants do not matter when `Γ = ∅` (step 2; `ι` is not empty because it has an ultrafilter) and in step 6. In step 8 take `K' = max 0 (K + (1+K)D/κ)`.
+Compiled proofs of the choice of two different neighbours (M04.4) and of M02.1 are in `scratch/rvA_2.lean` of the main folder.

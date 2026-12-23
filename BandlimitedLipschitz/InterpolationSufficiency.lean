@@ -56,7 +56,7 @@ theorem isInterpolating_of_isSeparated (hτ : 0 < τ) (hΛ : IsSeparated Λ)
 upper density less than `τ/(2π)`, `Γ₁` is relatively dense and is interpolating for `B¹_{τ/2}`, then
 `Γ₁ ∪ Γ₂` is interpolating for `B¹_τ`. -/
 theorem isInterpolating_union {Γ₁ Γ₂ : Set ℝ} (hτ : 0 < τ) (h₁ : IsSeparated Γ₁)
-    (h₂ : IsSeparated Γ₂) (hdisj : Disjoint Γ₁ Γ₂)
+    (h₂ : IsSeparated Γ₂)
     (hD₁ : upperDensity Γ₁ < ENNReal.ofReal (τ / 2 / Real.pi))
     (hD₂ : upperDensity Γ₂ < ENNReal.ofReal (τ / 2 / Real.pi))
     (hdense : 0 < lowerDensity Γ₁) (hi : IsInterpolating (τ / 2) Γ₁) :

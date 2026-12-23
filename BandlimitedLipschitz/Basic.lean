@@ -37,6 +37,11 @@ def InterpWith (τ : ℝ) (Λ : Set ℝ) (K : ℝ) : Prop :=
   ∀ (a : ℝ → ℂ) (M : ℝ), 0 ≤ M → LipOn Λ a M →
     ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x ∈ Λ, F x = a x) ∧ ∀ x : ℝ, ‖deriv F x‖ ≤ K * M
 
+/-- An interpolation constant is not negative. -/
+theorem InterpWith.nonneg {K : ℝ} (h : InterpWith τ Λ K) : 0 ≤ K := by
+  obtain ⟨F, -, -, hF⟩ := h 0 1 zero_le_one (fun x _ y _ ↦ by simp)
+  simpa using (norm_nonneg _).trans (hF 0)
+
 /-! ### The norms -/
 
 theorem lipNorm_le_ofReal_iff (hM : 0 ≤ M) :
@@ -73,7 +78,7 @@ theorem InterpWith.isInterpolating (h : InterpWith τ Λ K) : IsInterpolating τ
 
 /-! ### Algebra of the spaces -/
 
-theorem MemBernstein.deriv (hτ : 0 ≤ τ) (hf : MemBernstein τ f) : MemBernstein τ (deriv f) := by
+protected theorem MemBernstein.deriv (hτ : 0 ≤ τ) (hf : MemBernstein τ f) : MemBernstein τ (deriv f) := by
   sorry
 
 /-- p. 308: `B_τ ⊆ B¹_τ`. -/

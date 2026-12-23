@@ -33,6 +33,37 @@ structure IsSineTypeSeq (S : ℂ → ℂ) (l : ℤ → ℝ) : Prop where
   eq_zero_iff : ∀ z : ℂ, S z = 0 ↔ ∃ n : ℤ, z = l n
   ne_zero : ∀ n : ℤ, l n ≠ 0
 
+/-- The main example with `0 ∉ Λ`: the zeros `n + 1/2` of `sin (π (z + 1/2)) = cos (π z)`. -/
+theorem isSineTypeSeq_sin_add_half :
+    IsSineTypeSeq (fun z ↦ Complex.sin (Real.pi * (z + 1 / 2))) (fun n ↦ (n : ℝ) + 1 / 2) where
+  isSineType := by
+    have h := isSineType_sin
+    obtain ⟨t, ht⟩ := h.expType
+    obtain ⟨δ, hδ, hsep⟩ := h.separated
+    obtain ⟨c, C, A, hc, hg⟩ := h.growth
+    have hd (z : ℂ) : deriv (fun z ↦ Complex.sin (Real.pi * (z + 1 / 2))) z =
+        deriv (fun z ↦ Complex.sin (Real.pi * z)) (z + 1 / 2) :=
+      deriv_comp_add_const (f := fun z ↦ Complex.sin (Real.pi * z)) (a := 1 / 2) (x := z)
+    refine ⟨by fun_prop, ⟨t, ht.comp_add_const _⟩, fun z hz ↦ ?_, ⟨δ, hδ, fun z w hz hw hne ↦ ?_⟩,
+      ⟨c, C, A, hc, fun z hz ↦ ?_⟩⟩
+    · rw [hd]; exact h.simple _ hz
+    · simpa using hsep (z + 1 / 2) (w + 1 / 2) hz hw (by simpa using hne)
+    · simpa using hg (z + 1 / 2) (by simpa using hz)
+  strictMono := fun a b hab ↦ by simpa using hab
+  eq_zero_iff := fun z ↦ by
+    rw [Complex.sin_eq_zero_iff]
+    have hpi : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
+    constructor
+    · rintro ⟨k, hk⟩
+      refine ⟨k - 1, ?_⟩
+      have : z + 1 / 2 = k := mul_left_cancel₀ hpi (by rw [hk]; ring)
+      push_cast; linear_combination this
+    · rintro ⟨n, rfl⟩
+      exact ⟨n + 1, by push_cast; ring⟩
+  ne_zero := fun n h ↦ by
+    have : (2 * n + 1 : ℤ) = 0 := by exact_mod_cast (by linarith : (2 * (n : ℝ) + 1) = 0)
+    omega
+
 /-- `(1/2πi) ∫_{Re ζ = c} (1/(ζ - z) - 1/ζ) dζ / S(ζ)`, the integral of (24) and of `I_n`
 in (26). -/
 def lineKernel (S : ℂ → ℂ) (c : ℝ) (z : ℂ) : ℂ :=

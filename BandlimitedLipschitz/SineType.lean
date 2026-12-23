@@ -7,6 +7,8 @@ module
 
 public import BandlimitedLipschitz.Basic
 public import BandlimitedLipschitz.Sequences
+public import OrtegaCerdaSeip.Bernstein.NormalFamily
+public import TauCeti.Analysis.Complex.Conformal.Hurwitz
 
 /-!
 # Functions of sine type
