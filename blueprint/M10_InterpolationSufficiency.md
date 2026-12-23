@@ -16,3 +16,9 @@ Dependencies: M01, M02, M03 (`beurling_interpolation`), M06 (Claim 10), M08, M09
    `|a(μ) - H₁(μ)|/|S(μ)| ≤ (M + M₁)|μ-μ'|/(c min(1,|μ-μ'|)) ≤ (M+M₁) max(1,R)/c`. By `beurling_interpolation` for `τ/2` there is `H₂ ∈ B_{τ/2}` with these values on `Γ₂`. `F = H₁ + S H₂` solves the problem: `F' = H₁' + S'H₂ + SH₂'` is bounded on `ℝ` (`S ∈ B_{τ/2}`), and the type of `F` is at most `τ`.
    (The paper asks for `dist(Γ₁,Γ₂) > 0` and `inf_{Γ₂}|S| > 0`; both are false in general, and not needed: N-16.)
 5. **Sufficiency.** `Λ` with at most two points in short intervals, `D⁺(Λ) < τ/π`. By M02.5 there is `T` such that `Λ ∪ T` has the same properties (at most two points in short intervals: use `κ`) and `D⁻ > 0`. By Claim 10 it is enough to treat `Λ ∪ T = range l`. `Γ_i = {l(2k+i)}`, `i = 0, 1`, is separated (`l(k+2) - l(k) ≥ ε`), with half the densities; Lemma 1 for `τ/2` and 4.
+
+## Implementation notes
+
+* No deviation from the steps above. Private lemmas: `exists_gap`, `exists_lines`, `norm_dslope_le`, `exists_solution` (block, values on `l`,
+  derivative bound by Cauchy's inequality with the farther line), `memBernstein_of_norm_le`, `exists_tsum_le`.
+* Step 2: dominating sequence on `‖z‖ ≤ R` is `(2 + 2R²)/(1 + l k²)`.
