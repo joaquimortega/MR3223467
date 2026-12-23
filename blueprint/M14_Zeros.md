@@ -11,3 +11,6 @@ Dependencies: M01, M10.
 
 * `η = min ε (1/2)` replaces the reduction to `ε < 1`. The sequence is `rℤ` with `r = 1/(1 - η/2)`, and the `limsup` is bounded below along
   `R_J = 4^{J+1} - (J+1)` by `1 - 3η/4`; at most `(J+1)²` points of `rℤ` in `(-R_J, R_J)` lie in the supports of the tents.
+* Step 2 is split into the private lemmas `exists_lt_tents_mul` (unboundedness), `isSeparated_range_mul_int`,
+  `encard_range_mul_int_inter_Ioo_le`, `upperDensity_range_mul_int_lt` (for any `d > 1/r`), `tentIndices`, `card_tentIndices_le`,
+  `tents_mul_eq_zero`, `four_pow_div_two_le`, `eventually_one_add_sq_le` and `ofReal_le_encard_zeros_div` (the count in one `(-R_J, R_J)`).
