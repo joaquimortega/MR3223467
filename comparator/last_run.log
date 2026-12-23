@@ -1,0 +1,20 @@
+Resolving dependencies
+Building BandlimitedLipschitzChallenge
+⚠ [18399/18401] Replayed BandlimitedLipschitzChallenge
+warning: BandlimitedLipschitzChallenge.lean:185:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:214:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:244:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:274:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:301:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:308:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:337:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:344:8: declaration uses `sorry`
+warning: BandlimitedLipschitzChallenge.lean:353:8: declaration uses `sorry`
+Build completed successfully (18401 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, BandLip.theorem1, BandLip.theorem2, BandLip.theorem4, BandLip.isSampling_iff, BandLip.isInterpolating_of_upperDensity_lt, BandLip.IsSineTypeSeq.tendsto_hilbertSum, BandLip.MemLip.exists_add, BandLip.MemLip.lowerStripDensity_zeros_eq_zero, BandLip.exists_not_memBernstein_lt_limsup, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from BandlimitedLipschitzChallenge
+Building BandlimitedLipschitzSolution
+Build completed successfully (21217 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, BandLip.theorem1, BandLip.theorem2, BandLip.theorem4, BandLip.isSampling_iff, BandLip.isInterpolating_of_upperDensity_lt, BandLip.IsSineTypeSeq.tendsto_hilbertSum, BandLip.MemLip.exists_add, BandLip.MemLip.lowerStripDensity_zeros_eq_zero, BandLip.exists_not_memBernstein_lt_limsup, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from BandlimitedLipschitzSolution
+Running Lean default kernel on solution
+Lean default kernel accepts the solution
+Your solution is okay!
