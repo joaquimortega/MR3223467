@@ -26,4 +26,4 @@ One document per module: the proof in detail, the Lean statements (in the file, 
 `LipOn`, `SampWith`, `InterpWith` of M01. The type `τ > 0` is arbitrary, because Section 4 uses `π/2`; the printed theorems are the case `τ = π`. Theorems are for arbitrary sets `Λ`: finite, one-sided or not locally finite ones are included.
 
 **Quoted results.** All are proved, none is a hypothesis: Beurling's theorems (vendored from MR1682065), the interpolation constant, Lemma 3 of [12], the results of [9] on sine-type functions and on the traces of `B_π` that Section 5 uses.
-The theorem on relatively dense sets [7, 10] is not needed (N-14). Not formalized: the remark of the introduction on `BMO` (quoted from [13]), and the general remarks without a statement (pp. 307–310).
+The theorem on relatively dense sets [7, 10] is not needed (N-25). Not formalized: the remark of the introduction on `BMO` (quoted from [13]), and the general remarks without a statement (pp. 307–310).
