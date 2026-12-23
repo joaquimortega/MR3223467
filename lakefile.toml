@@ -1,0 +1,36 @@
+name = "BandlimitedLipschitz"
+version = "0.1.0"
+defaultTargets = ["BandlimitedLipschitz"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# Common library of analysis tools; Mathlib and Tau Ceti come through it.
+[[require]]
+name = "AnalysisToolkit"
+git = "https://github.com/joaquimortega/AnalysisToolkit"
+rev = "v0.3.0"
+
+[[lean_lib]]
+name = "BandlimitedLipschitz"
+[lean_lib.leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.unusedVariables.analyzeTactics = true
+weak.linter.style.longFile = 1500
+
+# Vendored from MR1682065 (Ortega-Cerdà and Seip 1999), see OrtegaCerdaSeip/VENDORED.md.
+[[lean_lib]]
+name = "OrtegaCerdaSeip"
+[lean_lib.leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.unusedVariables.analyzeTactics = true
+weak.linter.style.longFile = 1500
+
+# Self-contained statements file and its solution, checked by `lake comparator` (see comparator/).
+[[lean_lib]]
+name = "BandlimitedLipschitzChallenge"
+
+[[lean_lib]]
+name = "BandlimitedLipschitzSolution"
