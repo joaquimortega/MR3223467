@@ -16,3 +16,9 @@ Dependencies: `Defs`; AnalysisToolkit `PaleyWiener.ExpType` (`IsExpTypeLE.*`, Ph
 7. **`dslope_memBernstein`**: `|F(x)| = |F(x) - F(t)| ≤ M|x - t|`, so `|dslope F t x| ≤ M` for `x ≠ t`; at `t` the value is `F'(t)`. Type: `IsExpTypeLE.dslope`; entire: `Differentiable` of `dslope` (toolkit or Mathlib).
 8. **Normal families.** `|F_i(z)| ≤ A + M|z| e^{τ|Im z|} =: m(z)`, continuous. The vendored `OCS.exists_tendstoLocallyUniformlyOn_of_ultrafilter` (file `OrtegaCerdaSeip/Bernstein/NormalFamily.lean`, imports only `Bernstein`) on `U = ℂ` gives `G` and locally uniform convergence;
    derivatives converge locally uniformly (`TendstoLocallyUniformlyOn.deriv`), so `|G'| ≤ M` on `ℝ` and `|G'(z)| ≤ M e^{τ|Im z|}`.
+
+## Implementation notes
+
+* Bernstein's inequality for type `π` is `BernsteinPi.norm_deriv_le` in `BernsteinInequality.lean`; the general type follows by a dilation, and type `0` by Liouville's theorem.
+* `MemBernstein.deriv` uses only Phragmén–Lindelöf and Cauchy's estimate, not the sharp constant.
+* Normal families (`MemLip.exists_tendstoLocallyUniformly`) are the vendored `OCS.exists_tendstoLocallyUniformlyOn_of_ultrafilter`.

@@ -13,3 +13,8 @@ Dependencies: M01–M04; AnalysisToolkit `eq_zero_of_mem_paleyWienerLp_top_of_fo
      If `s(k) = s(k+1)`: the divided difference is `Re G_n'(θ)` for a `θ` between the two points (or the mean of `G_n'`), and tends to `G'(s(k))`; it is at most `1/n`; so `G'(s(k)) = 0`. `G` is real on `ℝ` and `G'(0) = 1`: contradiction with 1.
 3. **Theorem 2** (`isSampling_iff`): M04.8, `exists_separated_union_iff` and `IsSampling.mono`. `Λ₁ ∪ Λ₂` with both separated has at most two points in short intervals.
 4. **Corollary 3.** `Λ` sampling: `S = Λ₁ ∪ Λ₂` with `D⁻(S) > τ/π`. `D⁻((1+ε)S) = D⁻(S)/(1+ε)`, still `> τ/π` for small `ε` (if `D⁻(S) = ∞`, any `ε`), and `(1+ε)S` is a union of two separated sequences.
+
+## Implementation notes
+
+* The functions `F_n` are obtained from the failure of `SampWith τ Λ (n + 1)` (lemma `exists_almost_const`), normalized with `|F_n'| ≤ 2` and `F_n'(0) = 1` after the translation.
+* The enumeration is obtained from `exists_strictMono_range_eq`; the density bound enters only through `exists_nonempty_inter_Ioo_of_lowerDensity_pos` and `sub_le_div_add_of_le_encard`.

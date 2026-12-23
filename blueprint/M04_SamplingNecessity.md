@@ -18,3 +18,4 @@ Dependencies: M01–M03.
 
 * M04.1 is formalized with the test function of the referee (reviews/rvA_M01-M07.md, A5), `F(z) = (z-ξ) s(τ(z-ξ)/2)²` with `s(w) = sin w / w`.
   With `u = x - ξ` it is `F(x) = 4 sin²(τu/2)/(τ²u)`, and for all `|u|, |v| ≥ R` one has `|F(x)-F(y)| ≤ (4/τ²)(τ/R + 1/R²)|x-y|`.
+* Claims 3, 4 and Corollaries 1, 2 are all applications of `inv_samplingConst_le_add`.

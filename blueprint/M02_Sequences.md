@@ -16,3 +16,9 @@ Dependencies: `Defs` and Mathlib only (AnalysisToolkit `Sequences.Density` has g
    has at most `R/L + 2` and at least `R/L - 2` points in an interval of length `R`.
 6. **Extension.** `Λ` closed, not empty. For `x ∉ Λ` let `p = sup(Λ ∩ (-∞, x])`, `q = inf(Λ ∩ [x, ∞))` when these sets are not empty; they are in `Λ` and `p < x < q`. Put `b(x) = a(p) + (x-p)/(q-p) (a(q) - a(p))`, or `a(p)`, `a(q)` if only one exists. Lipschitz with constant `M` on each closed gap (affine), equal to `a` on `Λ`.
    For `x < y` not in the same gap, the points `q_x ≤ p_y` of `Λ` between them give `|b(x) - b(y)| ≤ M(q_x - x) + M(p_y - q_x) + M(y - p_y)`. (The formula of the paper, an infimum, is for real data: N-12.) `LipschitzOnWith` and `extend` lemmas may be used if they give the same constant for values in `ℂ`.
+
+## Implementation notes
+
+* The density lemmas about displacements, finite sets and half sequences all follow from one private comparison lemma, `density_transfer`.
+* In `exists_union_lowerDensity_pos` the hypothesis on intervals with at most two points is used to bound the number of points of `Λ` in intervals of length one. It is mathematically redundant: the bound `D⁺(Λ) < d` already gives such a bound.
+* `exists_lipschitz_extension` is proved for values in a real normed space, with the private extension `gapExtension`.

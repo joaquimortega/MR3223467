@@ -8,22 +8,81 @@ module
 public import AnalysisToolkit.PaleyWiener.Theorem
 
 /-!
-# Bernstein's inequality with the sharp constant
+# The function `sin w / w` and Bernstein's inequality with the sharp constant
+
+`BandLip.csinc` is the entire function `sin w / w`.
 
 `BandLip.BernsteinPi.norm_deriv_le`: an entire function of exponential type at most `π`, bounded by
 `M` on the real line, has `|f'| ≤ π M` there. The proof goes through the Fourier series behind the
 interpolation formula of M. Riesz. It is used by `Basic.lean`.
 
 **Provenance.** Lines 1–554 of `PointEvaluation/Variation/Bernstein.lean` of the companion project
-`../MR4802989` (same author, Apache-2.0); namespace `PointEval` → `BandLip.BernsteinPi`.
+`../MR4802989` (same author, Apache-2.0); namespace `PointEval` → `BandLip.BernsteinPi`, and
+`csinc` with its lemmas in `BandLip`.
 -/
 
 public section
 
-open MeasureTheory Set Filter Topology
+open MeasureTheory Set Filter Topology AnalysisToolkit
 open scoped ENNReal
 
-namespace BandLip.BernsteinPi
+namespace BandLip
+
+/-! ### `sin w / w` -/
+
+/-- The entire function `sin w / w`, with the value `1` at `0`. Provenance: `csinc` of
+MR4802989, `PointEvaluation/Variation/Bernstein.lean` (Apache-2.0), with the lemmas below. -/
+@[expose] noncomputable def csinc : ℂ → ℂ := dslope Complex.sin 0
+
+/-- `sin w / w` is entire. -/
+theorem differentiable_csinc : Differentiable ℂ csinc := by
+  rw [← differentiableOn_univ, csinc, Complex.differentiableOn_dslope Filter.univ_mem]
+  exact Complex.differentiable_sin.differentiableOn
+
+/-- The value of `sin w / w` at `0` is `1`. -/
+theorem csinc_zero : csinc 0 = 1 := by
+  rw [csinc, dslope_same, (Complex.hasDerivAt_sin 0).deriv, Complex.cos_zero]
+
+/-- On the real line `csinc` is `Real.sinc`. -/
+theorem csinc_ofReal (y : ℝ) : csinc y = (Real.sinc y : ℂ) := by
+  by_cases hy : y = 0
+  · simp [hy, csinc_zero]
+  · have hy' : (y : ℂ) ≠ 0 := by exact_mod_cast hy
+    rw [csinc, dslope_of_ne _ hy', slope_def_field, Real.sinc_of_ne_zero hy]
+    simp
+
+/-- `sin w / w` has exponential type at most `1`. -/
+theorem isExpTypeLE_csinc : IsExpTypeLE 1 csinc := by
+  obtain ⟨B, hB⟩ := (isCompact_closedBall (0 : ℂ) 1).exists_bound_of_continuousOn
+    differentiable_csinc.continuous.continuousOn
+  refine isExpTypeLE_of_norm_le (C := max B 1) fun z ↦ ?_
+  rw [one_mul]
+  have he : 1 ≤ Real.exp ‖z‖ := Real.one_le_exp (norm_nonneg z)
+  rcases le_or_gt ‖z‖ 1 with hz | hz
+  · calc ‖csinc z‖ ≤ B := hB z (by simpa using hz)
+      _ ≤ max B 1 * 1 := by rw [mul_one]; exact le_max_left _ _
+      _ ≤ _ := by gcongr
+  · have hz0 : z ≠ 0 := norm_pos_iff.mp (one_pos.trans hz)
+    have hsin : ‖Complex.sin z‖ ≤ Real.exp ‖z‖ := by
+      have h1 : ∀ w : ℂ, ‖w‖ = ‖z‖ → ‖Complex.exp w‖ ≤ Real.exp ‖z‖ := fun w hw ↦ by
+        rw [Complex.norm_exp, ← hw]
+        exact Real.exp_le_exp.mpr (Complex.re_le_norm w)
+      rw [Complex.sin, norm_div, norm_mul, Complex.norm_I, mul_one, Complex.norm_two]
+      have h2 := (norm_sub_le (Complex.exp (-z * Complex.I)) (Complex.exp (z * Complex.I))).trans
+        (add_le_add (h1 _ (by simp)) (h1 _ (by simp)))
+      linarith
+    have hle : ‖csinc z‖ ≤ ‖Complex.sin z‖ := by
+      rw [csinc, dslope_of_ne _ hz0, slope_def_field]
+      simp only [Complex.sin_zero, sub_zero, norm_div]
+      exact div_le_self (norm_nonneg _) hz.le
+    exact (hle.trans hsin).trans (le_mul_of_one_le_left (Real.exp_pos _).le (le_max_right _ _))
+
+/-- `|sin x / x| ≤ 1` for real `x`. -/
+private lemma norm_csinc_ofReal_le (y : ℝ) : ‖csinc y‖ ≤ 1 := by
+  rw [csinc_ofReal, Complex.norm_real, Real.norm_eq_abs]
+  exact Real.abs_sinc_le_one y
+
+namespace BernsteinPi
 
 variable {f : ℂ → ℂ}
 
@@ -378,58 +437,6 @@ private lemma hasSum_rieszCoeff_of_memLp {f : ℂ → ℂ} (hf : Differentiable 
 
 /-! ### Reduction of bounded functions to `PW^2` -/
 
-/-- The entire function `sin w / w`. -/
-private noncomputable def csinc : ℂ → ℂ := dslope Complex.sin 0
-
-/-- `sin w / w` is entire. -/
-private lemma differentiable_csinc : Differentiable ℂ csinc := by
-  rw [← differentiableOn_univ, csinc, Complex.differentiableOn_dslope Filter.univ_mem]
-  exact Complex.differentiable_sin.differentiableOn
-
-/-- The value of `sin w / w` at `0` is `1`. -/
-private lemma csinc_zero : csinc 0 = 1 := by
-  rw [csinc, dslope_same, (Complex.hasDerivAt_sin 0).deriv, Complex.cos_zero]
-
-/-- On the real line `csinc` is `Real.sinc`. -/
-private lemma csinc_ofReal (y : ℝ) : csinc y = (Real.sinc y : ℂ) := by
-  by_cases hy : y = 0
-  · simp [hy, csinc_zero]
-  · have hy' : (y : ℂ) ≠ 0 := by exact_mod_cast hy
-    rw [csinc, dslope_of_ne _ hy', slope_def_field, Real.sinc_of_ne_zero hy]
-    simp
-
-/-- `|sin x / x| ≤ 1` for real `x`. -/
-private lemma norm_csinc_ofReal_le (y : ℝ) : ‖csinc y‖ ≤ 1 := by
-  rw [csinc_ofReal, Complex.norm_real, Real.norm_eq_abs]
-  exact Real.abs_sinc_le_one y
-
-/-- `sin w / w` has exponential type at most `1`. -/
-private lemma isExpTypeLE_csinc : AnalysisToolkit.IsExpTypeLE 1 csinc := by
-  obtain ⟨B, hB⟩ := (isCompact_closedBall (0 : ℂ) 1).exists_bound_of_continuousOn
-    differentiable_csinc.continuous.continuousOn
-  refine AnalysisToolkit.isExpTypeLE_of_norm_le (C := max B 1) fun z ↦ ?_
-  rw [one_mul]
-  have he : 1 ≤ Real.exp ‖z‖ := Real.one_le_exp (norm_nonneg z)
-  rcases le_or_gt ‖z‖ 1 with hz | hz
-  · calc ‖csinc z‖ ≤ B := hB z (by simpa using hz)
-      _ ≤ max B 1 * 1 := by rw [mul_one]; exact le_max_left _ _
-      _ ≤ _ := by gcongr
-  · have hz0 : z ≠ 0 := norm_pos_iff.mp (one_pos.trans hz)
-    have hsin : ‖Complex.sin z‖ ≤ Real.exp ‖z‖ := by
-      have h1 : ∀ w : ℂ, ‖w‖ = ‖z‖ → ‖Complex.exp w‖ ≤ Real.exp ‖z‖ := fun w hw ↦ by
-        rw [Complex.norm_exp, ← hw]
-        exact Real.exp_le_exp.mpr (Complex.re_le_norm w)
-      rw [Complex.sin, norm_div, norm_mul, Complex.norm_I, mul_one, Complex.norm_two]
-      have h2 := norm_sub_le (Complex.exp (-z * Complex.I)) (Complex.exp (z * Complex.I))
-      have h3 := h1 (-z * Complex.I) (by simp)
-      have h4 := h1 (z * Complex.I) (by simp)
-      linarith
-    rw [csinc, dslope_of_ne _ hz0, slope_def_field, Complex.sin_zero, sub_zero, sub_zero,
-      norm_div]
-    calc ‖Complex.sin z‖ / ‖z‖ ≤ ‖Complex.sin z‖ := div_le_self (norm_nonneg _) hz.le
-      _ ≤ 1 * Real.exp ‖z‖ := by rw [one_mul]; exact hsin
-      _ ≤ _ := by gcongr; exact le_max_right _ _
-
 /-- The approximation `f((1 - δ) z) sinc(π δ z)` of a bounded function by functions of `PW^2`. -/
 private noncomputable def damp (f : ℂ → ℂ) (δ : ℝ) (z : ℂ) : ℂ :=
   f (((1 - δ : ℝ) : ℂ) * z) * csinc (((Real.pi * δ : ℝ) : ℂ) * z)
@@ -556,4 +563,6 @@ theorem norm_deriv_le (hf : Differentiable ℂ f) (ht : AnalysisToolkit.IsExpTyp
     (by linarith) x
   simpa using h
 
-end BandLip.BernsteinPi
+end BernsteinPi
+
+end BandLip

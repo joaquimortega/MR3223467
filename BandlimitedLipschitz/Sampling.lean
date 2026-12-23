@@ -13,14 +13,6 @@ public import AnalysisToolkit.PaleyWiener.Zeros
 
 Claims 1–4, Corollaries 1–3, Theorem 2 (= Theorem 3). See `blueprint/M04_SamplingNecessity.md` and
 `blueprint/M05_SamplingSufficiency.md`.
-
-## Implementation notes
-
-* Claim 1 uses the test function `(z - ξ) s(τ (z - ξ) / 2) ^ 2`, `s w = sin w / w`, in place of the
-  primitive of `sin ζ / ζ` (the paper). Its Lipschitz constant on the points at distance at least
-  `R` from `ξ` follows from an algebraic identity; no derivative and no case distinction.
-* Claims 3, 4 and Corollaries 1, 2 are all applications of `inv_samplingConst_le_add`.
-* Sufficiency: the functions `F_n` are obtained from the failure of `SampWith τ Λ (n + 1)`.
 -/
 
 open Set Filter Topology AnalysisToolkit
@@ -32,14 +24,135 @@ namespace BandLip
 
 variable {τ ε K : ℝ} {Λ Γ : Set ℝ}
 
+/-- A set which contains a sampling set is sampling. -/
 theorem IsSampling.mono (h : IsSampling τ Λ) (hs : Λ ⊆ Γ) : IsSampling τ Γ := by
   obtain ⟨C, hC⟩ := h
   exact ⟨C, fun F hF ↦ (hC F hF).trans (mul_le_mul_right (divDiffNorm_mono hs) _)⟩
 
+/-- The sampling constant decreases when the set grows. -/
 theorem samplingConst_anti (hs : Λ ⊆ Γ) : samplingConst τ Γ ≤ samplingConst τ Λ := by
   exact sInf_le_sInf fun C hC F hF ↦ (hC F hF).trans (mul_le_mul_right (divDiffNorm_mono hs) _)
 
 /-! ### Necessity -/
+
+/-! #### The test function of Claim 1
+
+It is `(z - ξ) s(τ (z - ξ) / 2) ^ 2`, with `s w = sin w / w`. -/
+
+/-- The test function of Claim 1. -/
+private def testFun (τ ξ : ℝ) (z : ℂ) : ℂ :=
+  (z + (-ξ : ℝ)) * csinc (((τ / 2 : ℝ) : ℂ) * (z + (-ξ : ℝ))) ^ 2
+
+/-- On the real line the test function is `u s(τ u / 2) ^ 2`, with `u = x - ξ`. -/
+private lemma testFun_ofReal (τ ξ x : ℝ) :
+    testFun τ ξ x = (((x - ξ) * Real.sinc (τ / 2 * (x - ξ)) ^ 2 : ℝ) : ℂ) := by
+  have : (x : ℂ) + (-ξ : ℝ) = ((x - ξ : ℝ) : ℂ) := by push_cast; ring
+  simp only [testFun, this, ← Complex.ofReal_mul (τ / 2), csinc_ofReal]
+  push_cast
+  ring
+
+/-- The bound of the test function on the real line. -/
+private lemma abs_mul_sinc_sq_le {τ : ℝ} (hτ : 0 < τ) (u : ℝ) :
+    |u * Real.sinc (τ / 2 * u) ^ 2| ≤ 2 / τ := by
+  rw [abs_mul, abs_pow]
+  have h1 := Real.abs_sinc_le_one (τ / 2 * u)
+  have h2 : |u| * |Real.sinc (τ / 2 * u)| ≤ 2 / τ := by
+    rcases eq_or_ne u 0 with hu | hu
+    · rw [hu, abs_zero, zero_mul]
+      positivity
+    rw [Real.sinc_of_ne_zero (mul_ne_zero (by positivity) hu), abs_div, abs_mul (τ / 2),
+      abs_of_pos (half_pos hτ)]
+    have hu' : |u| ≠ 0 := abs_ne_zero.2 hu
+    have : |u| * (|Real.sin (τ / 2 * u)| / (τ / 2 * |u|)) =
+        2 / τ * |Real.sin (τ / 2 * u)| := by
+      field_simp
+    rw [this]
+    exact mul_le_of_le_one_right (by positivity) (Real.abs_sin_le_one _)
+  calc |u| * |Real.sinc (τ / 2 * u)| ^ 2
+      = |u| * |Real.sinc (τ / 2 * u)| * |Real.sinc (τ / 2 * u)| := by ring
+    _ ≤ 2 / τ * 1 := mul_le_mul h2 h1 (abs_nonneg _) (by positivity)
+    _ = 2 / τ := mul_one _
+
+/-- The test function belongs to `B_τ`. -/
+private lemma memBernstein_testFun {τ : ℝ} (hτ : 0 < τ) (ξ : ℝ) :
+    MemBernstein τ (testFun τ ξ) := by
+  set G : ℂ → ℂ := fun z ↦ z * csinc (((τ / 2 : ℝ) : ℂ) * z) ^ 2
+  have hs : Differentiable ℂ fun z : ℂ ↦ csinc (((τ / 2 : ℝ) : ℂ) * z) :=
+    differentiable_csinc.comp (differentiable_id.const_mul _)
+  have hGd : Differentiable ℂ G := differentiable_id.mul (hs.pow 2)
+  have htype : IsExpTypeLE τ (testFun τ ξ) := by
+    have h1 : IsExpTypeLE (τ / 2) fun z : ℂ ↦ csinc (((τ / 2 : ℝ) : ℂ) * z) := by
+      have := isExpTypeLE_csinc.comp_const_mul ((τ / 2 : ℝ) : ℂ)
+      rwa [Complex.norm_real, Real.norm_of_nonneg (by positivity), mul_one] at this
+    have h2 : IsExpTypeLE 0 fun z : ℂ ↦ z := by
+      intro ε hε
+      refine ⟨1 / ε, fun z ↦ ?_⟩
+      rw [zero_add, one_div, inv_mul_eq_div, le_div_iff₀' hε]
+      linarith [Real.add_one_le_exp (ε * ‖z‖)]
+    have h3 : IsExpTypeLE τ G := by
+      have := h2.mul (h1.pow 2)
+      exact this.mono (le_of_eq (by push_cast; ring))
+    exact h3.comp_add_const _
+  refine ⟨hGd.comp (differentiable_id.add_const _), htype, 2 / τ, fun x ↦ ?_⟩
+  rw [testFun_ofReal, Complex.norm_real, Real.norm_eq_abs]
+  exact abs_mul_sinc_sq_le hτ _
+
+/-- The derivative of the test function at `ξ` is `1`. -/
+private lemma deriv_testFun (τ ξ : ℝ) : deriv (testFun τ ξ) ξ = 1 := by
+  set G : ℂ → ℂ := fun z ↦ z * csinc (((τ / 2 : ℝ) : ℂ) * z) ^ 2
+  have h0 : (ξ : ℂ) + (-ξ : ℝ) = 0 := by push_cast; ring
+  have hs : Differentiable ℂ fun z : ℂ ↦ csinc (((τ / 2 : ℝ) : ℂ) * z) :=
+    differentiable_csinc.comp (differentiable_id.const_mul _)
+  have hG' : HasDerivAt G 1 0 := by
+    have := (hasDerivAt_id (0 : ℂ)).mul (((hs 0).hasDerivAt).pow 2)
+    exact this.congr_deriv (by simp [csinc_zero])
+  rw [← h0] at hG'
+  exact (hG'.comp_add_const (ξ : ℂ) ((-ξ : ℝ) : ℂ)).deriv
+
+/-- Away from the origin the test function has a small Lipschitz constant. -/
+private lemma abs_mul_sinc_sq_sub_le {τ R u v : ℝ} (hτ : 0 < τ) (hR : 0 < R) (hu : R ≤ |u|)
+    (hv : R ≤ |v|) :
+    |u * Real.sinc (τ / 2 * u) ^ 2 - v * Real.sinc (τ / 2 * v) ^ 2| ≤
+      4 / τ ^ 2 * (τ / R + 1 / R ^ 2) * |u - v| := by
+  have hsin : ∀ u : ℝ, u ≠ 0 → u * Real.sinc (τ / 2 * u) ^ 2 =
+      4 / τ ^ 2 * (Real.sin (τ / 2 * u) ^ 2 / u) := fun u hu ↦ by
+    rw [Real.sinc_of_ne_zero (mul_ne_zero (by positivity) hu)]
+    field_simp
+    ring
+  have hu0 : u ≠ 0 := abs_pos.1 (hR.trans_le hu)
+  have hv0 : v ≠ 0 := abs_pos.1 (hR.trans_le hv)
+  set a := Real.sin (τ / 2 * u)
+  set b := Real.sin (τ / 2 * v)
+  rw [hsin u hu0, hsin v hv0, ← mul_sub, abs_mul, abs_of_pos (by positivity : 0 < 4 / τ ^ 2),
+    mul_assoc]
+  refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+  have hsplit : a ^ 2 / u - b ^ 2 / v = (a ^ 2 - b ^ 2) / u + b ^ 2 * ((v - u) / (u * v)) := by
+    field_simp
+    ring
+  have h1 : |a ^ 2 - b ^ 2| ≤ τ * |u - v| := by
+    have hab : |a - b| ≤ τ / 2 * |u - v| := by
+      have := Real.lipschitzWith_sin.dist_le_mul (τ / 2 * u) (τ / 2 * v)
+      rwa [NNReal.coe_one, one_mul, Real.dist_eq, Real.dist_eq, ← mul_sub, abs_mul,
+        abs_of_pos (half_pos hτ)] at this
+    have hab2 : |a + b| ≤ 2 := (abs_add_le _ _).trans
+      (by linarith [Real.abs_sin_le_one (τ / 2 * u), Real.abs_sin_le_one (τ / 2 * v)])
+    rw [sq_sub_sq, abs_mul]
+    exact (mul_le_mul hab2 hab (abs_nonneg _) zero_le_two).trans_eq (by ring)
+  have h2 : |b ^ 2| ≤ 1 := by
+    rw [abs_pow]
+    exact pow_le_one₀ (abs_nonneg _) (Real.abs_sin_le_one _)
+  have h3 : |(a ^ 2 - b ^ 2) / u| ≤ τ * |u - v| / R := by
+    rw [abs_div]
+    exact div_le_div₀ (by positivity) h1 hR hu
+  have h4 : |(v - u) / (u * v)| ≤ |u - v| / R ^ 2 := by
+    rw [abs_div, abs_mul, abs_sub_comm, sq]
+    exact div_le_div_of_nonneg_left (abs_nonneg _) (mul_pos hR hR)
+      (mul_le_mul hu hv hR.le (abs_nonneg _))
+  rw [hsplit]
+  refine (abs_add_le _ _).trans ?_
+  rw [abs_mul]
+  refine (add_le_add h3 (mul_le_mul h2 h4 (abs_nonneg _) zero_le_one)).trans_eq ?_
+  ring
 
 /-- **Claim 1.** A sampling sequence is relatively dense. -/
 theorem IsSampling.exists_nonempty_inter_Ioo (hτ : 0 < τ) (h : IsSampling τ Λ) :
@@ -54,109 +167,14 @@ theorem IsSampling.exists_nonempty_inter_Ioo (hτ : 0 < τ) (h : IsSampling τ �
     by_contra! hlt
     rw [abs_lt] at hlt
     exact hempty ⟨x, hx, by linarith, by linarith⟩
-  -- the test function `(z - ξ) s(τ (z - ξ) / 2) ^ 2`, with `s w = sin w / w`
-  set G : ℂ → ℂ := fun z ↦ z * csinc (((τ / 2 : ℝ) : ℂ) * z) ^ 2 with hG
-  set F : ℂ → ℂ := fun z ↦ G (z + (-ξ : ℝ)) with hF
-  have hs : Differentiable ℂ fun z : ℂ ↦ csinc (((τ / 2 : ℝ) : ℂ) * z) :=
-    differentiable_csinc.comp (differentiable_id.const_mul _)
-  have hGd : Differentiable ℂ G := differentiable_id.mul (hs.pow 2)
-  have hFr : ∀ x : ℝ, F x = ((x - ξ) * Real.sinc (τ / 2 * (x - ξ)) ^ 2 : ℝ) := fun x ↦ by
-    have : (x : ℂ) + (-ξ : ℝ) = ((x - ξ : ℝ) : ℂ) := by push_cast; ring
-    simp only [hF, hG, this, ← Complex.ofReal_mul (τ / 2), csinc_ofReal]
-    push_cast
-    ring
-  have hsin : ∀ u : ℝ, u ≠ 0 → u * Real.sinc (τ / 2 * u) ^ 2 =
-      4 / τ ^ 2 * (Real.sin (τ / 2 * u) ^ 2 / u) := fun u hu ↦ by
-    rw [Real.sinc_of_ne_zero (mul_ne_zero (by positivity) hu)]
-    field_simp
-    ring
-  have htype : IsExpTypeLE τ F := by
-    have h1 : IsExpTypeLE (τ / 2) fun z : ℂ ↦ csinc (((τ / 2 : ℝ) : ℂ) * z) := by
-      have := isExpTypeLE_csinc.comp_const_mul ((τ / 2 : ℝ) : ℂ)
-      rwa [Complex.norm_real, Real.norm_of_nonneg (by positivity), mul_one] at this
-    have h2 : IsExpTypeLE 0 fun z : ℂ ↦ z := by
-      intro ε hε
-      refine ⟨1 / ε, fun z ↦ ?_⟩
-      rw [zero_add, one_div, inv_mul_eq_div, le_div_iff₀' hε]
-      linarith [Real.add_one_le_exp (ε * ‖z‖)]
-    have h3 : IsExpTypeLE τ G := by
-      have := h2.mul (h1.pow 2)
-      exact this.mono (le_of_eq (by push_cast; ring))
-    exact h3.comp_add_const _
-  have hFb : MemBernstein τ F := by
-    refine ⟨hGd.comp (differentiable_id.add_const _), htype, 2 / τ, fun x ↦ ?_⟩
-    rw [hFr, Complex.norm_real, Real.norm_eq_abs, abs_mul, abs_pow]
-    set u := x - ξ
-    have h1 := Real.abs_sinc_le_one (τ / 2 * u)
-    have h2 : |u| * |Real.sinc (τ / 2 * u)| ≤ 2 / τ := by
-      rcases eq_or_ne u 0 with hu | hu
-      · rw [hu, abs_zero, zero_mul]
-        positivity
-      rw [Real.sinc_of_ne_zero (mul_ne_zero (by positivity) hu), abs_div, abs_mul (τ / 2),
-        abs_of_pos (half_pos hτ)]
-      have hu' : |u| ≠ 0 := abs_ne_zero.2 hu
-      have : |u| * (|Real.sin (τ / 2 * u)| / (τ / 2 * |u|)) =
-          2 / τ * |Real.sin (τ / 2 * u)| := by
-        field_simp
-      rw [this]
-      exact mul_le_of_le_one_right (by positivity) (Real.abs_sin_le_one _)
-    calc |u| * |Real.sinc (τ / 2 * u)| ^ 2
-        = |u| * |Real.sinc (τ / 2 * u)| * |Real.sinc (τ / 2 * u)| := by ring
-      _ ≤ 2 / τ * 1 := mul_le_mul h2 h1 (abs_nonneg _) (by positivity)
-      _ = 2 / τ := mul_one _
-  have hder : deriv F ξ = 1 := by
-    have h0 : (ξ : ℂ) + (-ξ : ℝ) = 0 := by push_cast; ring
-    have hG' : HasDerivAt G 1 0 := by
-      have := (hasDerivAt_id (0 : ℂ)).mul (((hs 0).hasDerivAt).pow 2)
-      exact this.congr_deriv (by simp [csinc_zero])
-    rw [← h0] at hG'
-    exact (hG'.comp_add_const (ξ : ℂ) ((-ξ : ℝ) : ℂ)).deriv
   set L : ℝ := 4 / τ ^ 2 * (τ / R + 1 / R ^ 2) with hL
-  have hLip : LipOn Λ (fun x ↦ F x) L := by
+  have hLip : LipOn Λ (fun x ↦ testFun τ ξ x) L := by
     intro x hx y hy
-    simp only [hFr, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
-    have hu := hfar x hx
-    have hv := hfar y hy
-    have hxy : x - y = (x - ξ) - (y - ξ) := by ring
-    rw [hxy]
-    set u := x - ξ
-    set v := y - ξ
-    have hu0 : u ≠ 0 := abs_pos.1 (hR0.trans_le hu)
-    have hv0 : v ≠ 0 := abs_pos.1 (hR0.trans_le hv)
-    set a := Real.sin (τ / 2 * u)
-    set b := Real.sin (τ / 2 * v)
-    rw [hsin u hu0, hsin v hv0, ← mul_sub, abs_mul, abs_of_pos (by positivity : 0 < 4 / τ ^ 2),
-      hL, mul_assoc]
-    refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-    have hsplit : a ^ 2 / u - b ^ 2 / v = (a ^ 2 - b ^ 2) / u + b ^ 2 * ((v - u) / (u * v)) := by
-      field_simp
-      ring
-    have h1 : |a ^ 2 - b ^ 2| ≤ τ * |u - v| := by
-      have hab : |a - b| ≤ τ / 2 * |u - v| := by
-        have := Real.lipschitzWith_sin.dist_le_mul (τ / 2 * u) (τ / 2 * v)
-        rwa [NNReal.coe_one, one_mul, Real.dist_eq, Real.dist_eq, ← mul_sub, abs_mul,
-          abs_of_pos (half_pos hτ)] at this
-      have hab2 : |a + b| ≤ 2 := (abs_add_le _ _).trans
-        (by linarith [Real.abs_sin_le_one (τ / 2 * u), Real.abs_sin_le_one (τ / 2 * v)])
-      rw [sq_sub_sq, abs_mul]
-      exact (mul_le_mul hab2 hab (abs_nonneg _) zero_le_two).trans_eq (by ring)
-    have h2 : |b ^ 2| ≤ 1 := by
-      rw [abs_pow]
-      exact pow_le_one₀ (abs_nonneg _) (Real.abs_sin_le_one _)
-    have h3 : |(a ^ 2 - b ^ 2) / u| ≤ τ * |u - v| / R := by
-      rw [abs_div]
-      exact div_le_div₀ (by positivity) h1 hR0 hu
-    have h4 : |(v - u) / (u * v)| ≤ |u - v| / R ^ 2 := by
-      rw [abs_div, abs_mul, abs_sub_comm, sq]
-      exact div_le_div_of_nonneg_left (abs_nonneg _) (mul_pos hR0 hR0)
-        (mul_le_mul hu hv hR0.le (abs_nonneg _))
-    rw [hsplit]
-    refine (abs_add_le _ _).trans ?_
-    rw [abs_mul]
-    refine (add_le_add h3 (mul_le_mul h2 h4 (abs_nonneg _) zero_le_one)).trans_eq ?_
-    ring
-  have hfinal := hK F (hFb.memLip hτ.le) L (by positivity) hLip ξ
-  rw [hder, norm_one] at hfinal
+    simp only [testFun_ofReal, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
+    rw [show x - y = (x - ξ) - (y - ξ) by ring]
+    exact abs_mul_sinc_sq_sub_le hτ hR0 (hfar x hx) (hfar y hy)
+  have hfinal := hK _ ((memBernstein_testFun hτ ξ).memLip hτ.le) L (by positivity) hLip ξ
+  rw [deriv_testFun, norm_one] at hfinal
   have hL' : L ≤ 4 / τ ^ 2 * (τ + 1) / R := by
     have h1 : 1 / R ^ 2 ≤ 1 / R :=
       one_div_le_one_div_of_le hR0 (le_self_pow₀ hR1 two_ne_zero)
@@ -760,160 +778,211 @@ private theorem exists_almost_const (hτ : 0 ≤ τ) (h : ¬ IsSampling τ Λ) {
     rw [← mul_assoc]
     exact mul_le_mul_of_nonneg_right hinvM (abs_nonneg _)
 
+/-! #### Enumeration of `Λ` and passage to the limit -/
+
+/-- A set with at most two points in each short interval is locally finite. -/
+private lemma finite_inter_Icc_of_encard_le_two {η : ℝ} (hη : 0 < η)
+    (h2 : ∀ x : ℝ, (Λ ∩ Ioo x (x + η)).encard ≤ 2) (x y : ℝ) : (Λ ∩ Icc x y).Finite := by
+  have key : ∀ (n : ℕ) (x : ℝ), (Λ ∩ Ico x (x + n * (η / 2))).Finite := by
+    intro n x
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      have h1 : (Λ ∩ Ioo (x + n * (η / 2) - η / 4) (x + n * (η / 2) - η / 4 + η)).Finite :=
+        finite_of_encard_le_coe (k := 2) (h2 _)
+      refine (ih.union h1).subset fun z hz ↦ ?_
+      rcases lt_or_ge z (x + n * (η / 2)) with h | h
+      · exact Or.inl ⟨hz.1, hz.2.1, h⟩
+      · have h3 := hz.2.2
+        push_cast at h3
+        exact Or.inr ⟨hz.1, by linarith, by linarith⟩
+  obtain ⟨n, hn⟩ := exists_nat_gt ((y - x) / (η / 2))
+  rw [div_lt_iff₀ (half_pos hη)] at hn
+  exact (key n x).subset fun z hz ↦ ⟨hz.1, hz.2.1, by linarith [hz.2.2]⟩
+
+/-- A sequence with at most two points in short intervals and a point in every interval of length
+`G` has an increasing enumeration. -/
+private lemma exists_strictMono_range_eq_of_dense {η G : ℝ} (hη : 0 < η)
+    (h2 : ∀ x : ℝ, (Λ ∩ Ioo x (x + η)).encard ≤ 2)
+    (hne : ∀ x : ℝ, (Λ ∩ Ioo x (x + G)).Nonempty) : ∃ l : ℤ → ℝ, StrictMono l ∧ range l = Λ :=
+  exists_strictMono_range_eq (finite_inter_Icc_of_encard_le_two hη h2)
+    (fun ⟨b, hb⟩ ↦ by
+      obtain ⟨z, hz, hz1, -⟩ := hne b
+      exact (hb hz).not_gt hz1)
+    (fun ⟨b, hb⟩ ↦ by
+      obtain ⟨z, hz, -, hz2⟩ := hne (b - G)
+      rw [sub_add_cancel] at hz2
+      exact (hb hz).not_gt hz2)
+
+/-- Each point of the line lies between two consecutive points of the enumeration. -/
+private lemma exists_le_lt_succ {G : ℝ} {l : ℤ → ℝ} (hl : StrictMono l)
+    (hne : ∀ x : ℝ, (range l ∩ Ioo x (x + G)).Nonempty) (x : ℝ) :
+    ∃ k : ℤ, l k ≤ x ∧ x < l (k + 1) := by
+  have hex : ∀ y : ℝ, ∃ k, y < l k ∧ l k < y + G := fun y ↦ by
+    obtain ⟨_, ⟨k, rfl⟩, hz1, hz2⟩ := hne y
+    exact ⟨k, hz1, hz2⟩
+  obtain ⟨a, -, ha⟩ := hex (x - G)
+  obtain ⟨b, hb, -⟩ := hex x
+  rw [sub_add_cancel] at ha
+  obtain ⟨k, hk, hmax⟩ := Int.exists_greatest_of_bdd (P := fun k ↦ l k ≤ x)
+    ⟨b, fun z hz ↦ (hl.lt_iff_lt.1 (hz.trans_lt hb)).le⟩ ⟨a, ha.le⟩
+  refine ⟨k, hk, ?_⟩
+  by_contra! h
+  have := hmax _ h
+  omega
+
+/-- If long intervals have at least `D R` points of the sequence, then `m` consecutive gaps have
+total length at most `m / D + R₀`. -/
+private lemma sub_le_div_add_of_le_encard {D R₀ : ℝ} {l : ℤ → ℝ} (hl : StrictMono l)
+    (hD : 0 < D) (hR₀ : 0 < R₀) (hcount : ∀ R : ℝ, R₀ ≤ R → ∀ x : ℝ,
+      ENNReal.ofReal (D * R) ≤ ((range l ∩ Ioo x (x + R)).encard : ℝ≥0∞)) (j : ℤ) (m : ℕ) :
+    l (j + m) - l j ≤ m / D + R₀ := by
+  set R := l (j + m) - l j with hR
+  have hm : (0 : ℝ) ≤ m / D := by positivity
+  rcases le_or_gt R₀ R with hbig | hsmall
+  swap
+  · linarith
+  have h3 := hcount R hbig (l j)
+  have h4 : range l ∩ Ioo (l j) (l j + R) ⊆ l '' Ioo j (j + m) := by
+    rintro _ ⟨⟨i, rfl⟩, hz1, hz2⟩
+    rw [hR, add_sub_cancel] at hz2
+    exact ⟨i, ⟨hl.lt_iff_lt.1 hz1, hl.lt_iff_lt.1 hz2⟩, rfl⟩
+  have h5 : (range l ∩ Ioo (l j) (l j + R)).encard ≤ (m : ℕ∞) := by
+    refine (encard_le_encard h4).trans ((encard_image_le _ _).trans ?_)
+    rw [← Finset.coe_Ioo, encard_coe_eq_coe_finsetCard, Int.card_Ioo]
+    exact_mod_cast (by omega : (j + m - j - 1).toNat ≤ m)
+  have h6 := h3.trans (ENat.toENNReal_le.2 h5)
+  rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast,
+    ENNReal.ofReal_le_ofReal_iff (Nat.cast_nonneg _), ← le_div_iff₀' hD] at h6
+  linarith
+
+/-- Non-decreasing sequences with `s n 0 ≤ 0 < s n 1` and uniformly controlled gaps are bounded in
+`n`, for each index. -/
+private lemma exists_forall_mem_Icc_of_gap {D C : ℝ} {s : ℕ → ℤ → ℝ} (hs : ∀ n, Monotone (s n))
+    (h0 : ∀ n, s n 0 ≤ 0) (h1 : ∀ n, 0 < s n 1)
+    (hgap : ∀ n (k : ℤ) (m : ℕ), s n (k + m) - s n k ≤ m / D + C) (k : ℤ) :
+    ∃ B : ℝ, ∀ n, s n k ∈ Icc (-B) B := by
+  refine ⟨(1 / D + C) + (k.natAbs / D + C), fun n ↦ ?_⟩
+  have h00 := h0 n
+  have h10 := h1 n
+  have h01 : s n 1 - s n 0 ≤ 1 / D + C := by simpa using hgap n 0 1
+  have h3 : |s n k - s n 0| ≤ k.natAbs / D + C := by
+    obtain ⟨m, rfl | rfl⟩ := Int.eq_nat_or_neg k
+    · have := hgap n 0 m
+      rw [zero_add] at this
+      have h4 := hs n (show (0 : ℤ) ≤ m by omega)
+      rw [abs_of_nonneg (sub_nonneg.2 h4)]
+      simpa using this
+    · have := hgap n (-m) m
+      rw [neg_add_cancel] at this
+      have h4 := hs n (show -(m : ℤ) ≤ 0 by omega)
+      rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.2 h4)]
+      simpa using this
+  rw [abs_le] at h3
+  constructor <;> linarith [h3.1, h3.2]
+
+/-- Countably many bounded real sequences converge along an ultrafilter. -/
+private lemma exists_forall_tendsto_of_mem_Icc {ι : Type*} (𝒰 : Ultrafilter ℕ) {s : ℕ → ι → ℝ}
+    (hbdd : ∀ k, ∃ B : ℝ, ∀ n, s n k ∈ Icc (-B) B) :
+    ∃ t : ι → ℝ, ∀ k, Tendsto (fun n ↦ s n k) 𝒰 (𝓝 (t k)) := by
+  suffices ∀ k, ∃ a : ℝ, Tendsto (fun n ↦ s n k) 𝒰 (𝓝 a) by
+    choose t ht using this
+    exact ⟨t, ht⟩
+  intro k
+  obtain ⟨B, hB⟩ := hbdd k
+  obtain ⟨a, -, ha⟩ := (isCompact_Icc (a := -B) (b := B)).ultrafilter_le_nhds
+    (𝒰.map fun n ↦ s n k) (by
+      rw [le_principal_iff]
+      exact Filter.mem_map.2 (univ_mem' hB))
+  exact ⟨a, ha⟩
+
+/-- Locally uniform convergence along a filter at moving points. -/
+private lemma tendsto_apply_ofReal {ι : Type*} {𝒰 : Filter ι} {G : ι → ℂ → ℂ} {g : ℂ → ℂ}
+    (hconv : TendstoLocallyUniformly G g 𝒰) (hg : Continuous g) {z : ι → ℝ} {w : ℝ}
+    (hz : Tendsto z 𝒰 (𝓝 w)) : Tendsto (fun n ↦ G n (z n)) 𝒰 (𝓝 (g w)) :=
+  hconv.tendsto_comp hg.continuousAt ((Complex.continuous_ofReal.tendsto w).comp hz)
+
+/-- If the derivative in the real direction of the real parts tends to zero between two points which
+merge, then the derivative of the limit vanishes there. -/
+private lemma deriv_eq_zero_of_tendsto_merging {ι : Type*} {𝒰 : Filter ι} [𝒰.NeBot]
+    {G : ι → ℂ → ℂ} {g : ℂ → ℂ} (hG : ∀ n, Differentiable ℂ (G n)) (hg : Differentiable ℂ g)
+    (hconv : TendstoLocallyUniformly (fun n ↦ deriv (G n)) (deriv g) 𝒰)
+    (hg' : Continuous (deriv g)) (hreal : ∀ y : ℝ, (g y).im = 0) {a b ε : ι → ℝ} {p : ℝ}
+    (ha : Tendsto a 𝒰 (𝓝 p)) (hb : Tendsto b 𝒰 (𝓝 p)) (hε : Tendsto ε 𝒰 (𝓝 0))
+    (hab : ∀ n, a n < b n) (hsmall : ∀ n, ‖G n (b n) - G n (a n)‖ ≤ ε n * (b n - a n)) :
+    deriv g p = 0 := by
+  have hmv : ∀ n, ∃ θ ∈ Ioo (a n) (b n),
+      (deriv (G n) θ).re = ((G n (b n)).re - (G n (a n)).re) / (b n - a n) := fun n ↦ by
+    have hre : ∀ y : ℝ, HasDerivAt (fun y : ℝ ↦ (G n y).re) (deriv (G n) y).re y := fun y ↦
+      Complex.reCLM.hasFDerivAt.comp_hasDerivAt y (hG n y).hasDerivAt.comp_ofReal
+    exact exists_hasDerivAt_eq_slope _ _ (hab n)
+      (fun y _ ↦ (hre y).continuousAt.continuousWithinAt) (fun y _ ↦ hre y)
+  choose θ hθ hθd using hmv
+  have hθlim : Tendsto θ 𝒰 (𝓝 p) :=
+    tendsto_of_tendsto_of_tendsto_of_le_of_le ha hb (fun n ↦ (hθ n).1.le) (fun n ↦ (hθ n).2.le)
+  have h1 := (Complex.continuous_re.tendsto _).comp (tendsto_apply_ofReal hconv hg' hθlim)
+  have h3 : Tendsto (fun n ↦ (deriv (G n) (θ n)).re) 𝒰 (𝓝 0) := by
+    refine squeeze_zero_norm (fun n ↦ ?_) hε
+    have hpos : 0 < b n - a n := sub_pos.2 (hab n)
+    rw [hθd, norm_div, Real.norm_of_nonneg hpos.le, div_le_iff₀ hpos, ← Complex.sub_re]
+    exact (Complex.abs_re_le_norm _).trans (hsmall n)
+  have him0 : (deriv g p).im = 0 := by
+    have h4 : HasDerivAt (fun y : ℝ ↦ (g y).im) (deriv g p).im p :=
+      Complex.imCLM.hasFDerivAt.comp_hasDerivAt _ (hg _).hasDerivAt.comp_ofReal
+    simp only [hreal] at h4
+    exact h4.unique (hasDerivAt_const _ 0)
+  exact Complex.ext (tendsto_nhds_unique h1 h3) him0
+
 /-- **Theorem 2, sufficiency.** A union of two separated sequences with `D⁻ > τ/π` is sampling. -/
 theorem isSampling_of_lt_lowerDensity (hτ : 0 < τ) {η : ℝ} (hη : 0 < η)
     (h2 : ∀ x : ℝ, (Λ ∩ Ioo x (x + η)).encard ≤ 2)
     (hD : ENNReal.ofReal (τ / Real.pi) < lowerDensity Λ) : IsSampling τ Λ := by
   by_contra hns
   have hd0 : 0 ≤ τ / Real.pi := (div_pos hτ Real.pi_pos).le
+  obtain ⟨G₀, -, hne⟩ := exists_nonempty_inter_Ioo_of_lowerDensity_pos (pos_of_gt hD)
   obtain ⟨D, hD, R₀, hR₀, hcount⟩ := (lt_lowerDensity_iff hd0).1 hD
   have hD0 : 0 < D := hd0.trans_lt hD
   have hτD : τ < Real.pi * D := by rwa [div_lt_iff₀' Real.pi_pos] at hD
-  -- enumeration of `Λ`
-  have hfin : ∀ x y : ℝ, (Λ ∩ Icc x y).Finite := by
-    have key : ∀ (n : ℕ) (x : ℝ), (Λ ∩ Ico x (x + n * (η / 2))).Finite := by
-      intro n x
-      induction n with
-      | zero => simp
-      | succ n ih =>
-        have h1 : (Λ ∩ Ioo (x + n * (η / 2) - η / 4) (x + n * (η / 2) - η / 4 + η)).Finite :=
-          finite_of_encard_le_coe (k := 2) (h2 _)
-        refine (ih.union h1).subset fun z hz ↦ ?_
-        rcases lt_or_ge z (x + n * (η / 2)) with h | h
-        · exact Or.inl ⟨hz.1, hz.2.1, h⟩
-        · have h3 := hz.2.2
-          push_cast at h3
-          exact Or.inr ⟨hz.1, by linarith, by linarith⟩
-    intro x y
-    obtain ⟨n, hn⟩ := exists_nat_gt ((y - x) / (η / 2))
-    rw [div_lt_iff₀ (half_pos hη)] at hn
-    exact (key n x).subset fun z hz ↦ ⟨hz.1, hz.2.1, by linarith [hz.2.2]⟩
-  have hne : ∀ x : ℝ, (Λ ∩ Ioo x (x + R₀)).Nonempty := fun x ↦ by
-    rw [← encard_pos, pos_iff_ne_zero]
-    intro h0
-    have := hcount R₀ le_rfl x
-    rw [h0] at this
-    simp only [ENat.toENNReal_zero, nonpos_iff_eq_zero, ENNReal.ofReal_eq_zero] at this
-    exact this.not_gt (mul_pos hD0 hR₀)
-  obtain ⟨l, hl, hrange⟩ := exists_strictMono_range_eq hfin
-    (fun ⟨b, hb⟩ ↦ by
-      obtain ⟨z, hz, hz1, -⟩ := hne b
-      exact (hb hz).not_gt hz1)
-    (fun ⟨b, hb⟩ ↦ by
-      obtain ⟨z, hz, -, hz2⟩ := hne (b - R₀)
-      rw [sub_add_cancel] at hz2
-      exact (hb hz).not_gt hz2)
-  have hlΛ : ∀ k, l k ∈ Λ := fun k ↦ hrange ▸ mem_range_self k
-  have hidx : ∀ x : ℝ, ∃ k : ℤ, l k ≤ x ∧ x < l (k + 1) := by
-    intro x
-    have hex : ∀ y : ℝ, ∃ k, y < l k ∧ l k < y + R₀ := fun y ↦ by
-      obtain ⟨z, hz, hz1, hz2⟩ := hne y
-      rw [← hrange] at hz
-      obtain ⟨k, rfl⟩ := hz
-      exact ⟨k, hz1, hz2⟩
-    obtain ⟨a, -, ha⟩ := hex (x - R₀)
-    obtain ⟨b, hb, -⟩ := hex x
-    rw [sub_add_cancel] at ha
-    obtain ⟨k, hk, hmax⟩ := Int.exists_greatest_of_bdd (P := fun k ↦ l k ≤ x)
-      ⟨b, fun z hz ↦ (hl.lt_iff_lt.1 (hz.trans_lt hb)).le⟩ ⟨a, ha.le⟩
-    refine ⟨k, hk, ?_⟩
-    by_contra! h
-    have := hmax _ h
-    omega
-  -- the functions
+  obtain ⟨l, hl, hrange⟩ := exists_strictMono_range_eq_of_dense hη h2 hne
+  subst hrange
+  have hlΛ : ∀ k, l k ∈ range l := mem_range_self
+  -- the functions, and the translated enumerations
   choose x G hG hG2 hG0 hG1 hGr hGlip using fun n : ℕ ↦
     exists_almost_const hτ.le hns (δ := 1 / ((n : ℝ) + 1)) (by positivity)
-  choose κ hκ1 hκ2 using fun n ↦ hidx (x n)
+  choose κ hκ1 hκ2 using fun n ↦ exists_le_lt_succ hl hne (x n)
   set s : ℕ → ℤ → ℝ := fun n k ↦ l (κ n + k) - x n with hs
-  have hsmono : ∀ n, StrictMono (s n) := fun n a b hab ↦
-    sub_lt_sub_right (hl (by omega)) _
+  have hsmono : ∀ n, StrictMono (s n) := fun n a b hab ↦ sub_lt_sub_right (hl (by omega)) _
   have hs2 : ∀ n k, η ≤ s n (k + 2) - s n k := fun n k ↦ by
     simp only [hs, sub_sub_sub_cancel_right]
     exact le_sub_of_encard_le_two h2 (hlΛ _) (hlΛ (κ n + k + 1)) (hlΛ _)
       (hl (by omega)) (hl (by omega))
-  have hgap : ∀ n (k : ℤ) (m : ℕ), s n (k + m) - s n k ≤ m / D + R₀ := by
-    intro n k m
+  have hgap : ∀ n (k : ℤ) (m : ℕ), s n (k + m) - s n k ≤ m / D + R₀ := fun n k m ↦ by
     simp only [hs, sub_sub_sub_cancel_right, ← add_assoc]
-    set j := κ n + k
-    set R := l (j + m) - l j with hR
-    have hm : (0 : ℝ) ≤ m / D := by positivity
-    rcases le_or_gt R₀ R with hbig | hsmall
-    swap
-    · linarith
-    have h3 := hcount R hbig (l j)
-    have h4 : Λ ∩ Ioo (l j) (l j + R) ⊆ l '' Ioo j (j + m) := by
-      rintro z ⟨hz, hz1, hz2⟩
-      rw [← hrange] at hz
-      obtain ⟨i, rfl⟩ := hz
-      rw [hR, add_sub_cancel] at hz2
-      exact ⟨i, ⟨hl.lt_iff_lt.1 hz1, hl.lt_iff_lt.1 hz2⟩, rfl⟩
-    have h5 : (Λ ∩ Ioo (l j) (l j + R)).encard ≤ (m : ℕ∞) := by
-      refine (encard_le_encard h4).trans ((encard_image_le _ _).trans ?_)
-      rw [← Finset.coe_Ioo, encard_coe_eq_coe_finsetCard, Int.card_Ioo]
-      exact_mod_cast (by omega : (j + m - j - 1).toNat ≤ m)
-    have h6 := h3.trans (ENat.toENNReal_le.2 h5)
-    rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast,
-      ENNReal.ofReal_le_ofReal_iff (Nat.cast_nonneg _), ← le_div_iff₀' hD0] at h6
-    linarith
-  have hbdd : ∀ k : ℤ, ∃ B : ℝ, ∀ n, s n k ∈ Icc (-B) B := by
-    intro k
-    refine ⟨(1 / D + R₀) + (k.natAbs / D + R₀), fun n ↦ ?_⟩
-    have h0 : s n 0 ≤ 0 := by simpa [hs] using hκ1 n
-    have h1 : 0 < s n 1 := by simpa [hs] using hκ2 n
-    have h01 : s n 1 - s n 0 ≤ 1 / D + R₀ := by simpa using hgap n 0 1
-    have h3 : |s n k - s n 0| ≤ k.natAbs / D + R₀ := by
-      obtain ⟨m, rfl | rfl⟩ := Int.eq_nat_or_neg k
-      · have := hgap n 0 m
-        rw [zero_add] at this
-        have h4 := (hsmono n).monotone (show (0 : ℤ) ≤ m by omega)
-        rw [abs_of_nonneg (sub_nonneg.2 h4)]
-        simpa using this
-      · have := hgap n (-m) m
-        rw [neg_add_cancel] at this
-        have h4 := (hsmono n).monotone (show -(m : ℤ) ≤ 0 by omega)
-        rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.2 h4)]
-        simpa using this
-    rw [abs_le] at h3
-    constructor <;> linarith [h3.1, h3.2]
+    exact sub_le_div_add_of_le_encard hl hD0 hR₀ hcount _ m
   -- the limits
   set 𝒰 : Ultrafilter ℕ := hyperfilter ℕ
-  have h𝒰 : (𝒰 : Filter ℕ) ≤ atTop := Nat.hyperfilter_le_atTop
-  have hlim : ∀ k : ℤ, ∃ a : ℝ, Tendsto (fun n ↦ s n k) 𝒰 (𝓝 a) := by
-    intro k
-    obtain ⟨B, hB⟩ := hbdd k
-    obtain ⟨a, -, ha⟩ := (isCompact_Icc (a := -B) (b := B)).ultrafilter_le_nhds
-      (𝒰.map fun n ↦ s n k) (by
-        rw [le_principal_iff]
-        exact Filter.mem_map.2 (univ_mem' hB))
-    exact ⟨a, ha⟩
-  choose t ht using hlim
+  obtain ⟨t, ht⟩ := exists_forall_tendsto_of_mem_Icc 𝒰 (s := s)
+    (exists_forall_mem_Icc_of_gap (fun n ↦ (hsmono n).monotone)
+      (fun n ↦ by simpa [hs] using hκ1 n) (fun n ↦ by simpa [hs] using hκ2 n) hgap)
   obtain ⟨g, hg, -, hconv, hconv'⟩ := MemLip.exists_tendstoLocallyUniformly 𝒰 hτ.le hG
     (M := 2) (A := 0) hG2 (fun n ↦ by simp [hG0])
-  have hval : ∀ (z : ℕ → ℂ) (w : ℂ), Tendsto z 𝒰 (𝓝 w) →
-      Tendsto (fun n ↦ G n (z n)) 𝒰 (𝓝 (g w)) ∧
-        Tendsto (fun n ↦ deriv (G n) (z n)) 𝒰 (𝓝 (deriv g w)) := fun z w hz ↦
-    ⟨hconv.tendsto_comp hg.1.continuous.continuousAt hz,
-      hconv'.tendsto_comp hg.2.1.continuous.continuousAt hz⟩
-  have hofReal : ∀ (z : ℕ → ℝ) (w : ℝ), Tendsto z 𝒰 (𝓝 w) →
-      Tendsto (fun n ↦ ((z n : ℝ) : ℂ)) 𝒰 (𝓝 (w : ℂ)) := fun z w hz ↦
-    (Complex.continuous_ofReal.tendsto w).comp hz
   have hreal : ∀ y : ℝ, (g y).im = 0 := fun y ↦ by
-    have h1 := (Complex.continuous_im.tendsto _).comp (hval (fun _ ↦ (y : ℂ)) y
-      tendsto_const_nhds).1
+    have h1 := (Complex.continuous_im.tendsto _).comp
+      (tendsto_apply_ofReal hconv hg.1.continuous (tendsto_const_nhds (x := y)))
     exact tendsto_nhds_unique h1 (tendsto_const_nhds.congr fun n ↦ (hGr n y).symm)
   have hg1 : deriv g 0 = 1 :=
-    tendsto_nhds_unique (hval (fun _ ↦ 0) 0 tendsto_const_nhds).2
+    tendsto_nhds_unique (by simpa using
+        tendsto_apply_ofReal hconv' hg.2.1.continuous (tendsto_const_nhds (x := (0 : ℝ))))
       (tendsto_const_nhds.congr fun n ↦ (hG1 n).symm)
   have htmono : Monotone t := fun a b hab ↦
     le_of_tendsto_of_tendsto' (ht a) (ht b) fun n ↦ (hsmono n).monotone hab
   have htsep : ∀ k, t k < t (k + 2) := fun k ↦ by
-    have : η ≤ t (k + 2) - t k :=
-      ge_of_tendsto' ((ht (k + 2)).sub (ht k)) fun n ↦ hs2 n k
+    have : η ≤ t (k + 2) - t k := ge_of_tendsto' ((ht (k + 2)).sub (ht k)) fun n ↦ hs2 n k
     linarith
   have htgap : ∀ (k : ℤ) (m : ℕ), t (k + m) - t k ≤ m / D + R₀ := fun k m ↦
     le_of_tendsto' ((ht (k + m)).sub (ht k)) fun n ↦ hgap n k m
   have hzero : Tendsto (fun n : ℕ ↦ 1 / ((n : ℝ) + 1)) 𝒰 (𝓝 0) :=
-    tendsto_one_div_add_atTop_nhds_zero_nat.mono_left h𝒰
+    tendsto_one_div_add_atTop_nhds_zero_nat.mono_left Nat.hyperfilter_le_atTop
   have hsmall : ∀ n k, ‖G n (s n (k + 1)) - G n (s n k)‖ ≤
       1 / ((n : ℝ) + 1) * (s n (k + 1) - s n k) := fun n k ↦ by
     have h3 := hGlip n _ (hlΛ (κ n + (k + 1))) _ (hlΛ (κ n + k))
@@ -921,8 +990,8 @@ theorem isSampling_of_lt_lowerDensity (hτ : 0 < τ) {η : ℝ} (hη : 0 < η)
       sub_sub_sub_cancel_right _ _ _
     rwa [abs_of_nonneg (sub_nonneg.2 (hl.monotone (by omega))), ← h4] at h3
   have hstep : ∀ k, g (t (k + 1)) = g (t k) := fun k ↦ by
-    have h1 := ((hval _ _ (hofReal _ _ (ht (k + 1)))).1).sub
-      (hval _ _ (hofReal _ _ (ht k))).1
+    have h1 := (tendsto_apply_ofReal hconv hg.1.continuous (ht (k + 1))).sub
+      (tendsto_apply_ofReal hconv hg.1.continuous (ht k))
     have h3 : Tendsto (fun n ↦ G n (s n (k + 1)) - G n (s n k)) 𝒰 (𝓝 0) := by
       refine squeeze_zero_norm (fun n ↦ hsmall n k) ?_
       simpa using hzero.mul ((ht (k + 1)).sub (ht k))
@@ -935,31 +1004,9 @@ theorem isSampling_of_lt_lowerDensity (hτ : 0 < τ) {η : ℝ} (hη : 0 < η)
       have := hstep (-(i : ℤ) - 1)
       rw [sub_add_cancel] at this
       rw [← this, ih]
-  have hdouble : ∀ k, t k = t (k + 1) → deriv g (t k) = 0 := by
-    intro k hk
-    have hmv : ∀ n, ∃ θ ∈ Ioo (s n k) (s n (k + 1)), (deriv (G n) θ).re =
-        ((G n (s n (k + 1))).re - (G n (s n k)).re) / (s n (k + 1) - s n k) := fun n ↦ by
-      have hre : ∀ y : ℝ, HasDerivAt (fun y : ℝ ↦ (G n y).re) (deriv (G n) y).re y := fun y ↦
-        Complex.reCLM.hasFDerivAt.comp_hasDerivAt y ((hG n).1 y).hasDerivAt.comp_ofReal
-      exact exists_hasDerivAt_eq_slope _ _ (hsmono n (lt_add_one k))
-        (fun y _ ↦ (hre y).continuousAt.continuousWithinAt) (fun y _ ↦ hre y)
-    choose θ hθ hθd using hmv
-    have hθlim : Tendsto θ 𝒰 (𝓝 (t k)) :=
-      tendsto_of_tendsto_of_tendsto_of_le_of_le (ht k) (hk ▸ ht (k + 1))
-        (fun n ↦ (hθ n).1.le) (fun n ↦ (hθ n).2.le)
-    have h1 := (Complex.continuous_re.tendsto _).comp (hval _ _ (hofReal _ _ hθlim)).2
-    have h3 : Tendsto (fun n ↦ (deriv (G n) (θ n)).re) 𝒰 (𝓝 0) := by
-      refine squeeze_zero_norm (fun n ↦ ?_) hzero
-      have hpos : 0 < s n (k + 1) - s n k := sub_pos.2 (hsmono n (lt_add_one k))
-      rw [hθd, norm_div, Real.norm_of_nonneg hpos.le, div_le_iff₀ hpos, ← Complex.sub_re]
-      exact (Complex.abs_re_le_norm _).trans (hsmall n k)
-    have hre0 := tendsto_nhds_unique h1 h3
-    have him0 : (deriv g (t k)).im = 0 := by
-      have h4 : HasDerivAt (fun y : ℝ ↦ (g y).im) (deriv g (t k)).im (t k) :=
-        Complex.imCLM.hasFDerivAt.comp_hasDerivAt _ (hg.1 _).hasDerivAt.comp_ofReal
-      simp only [hreal] at h4
-      exact h4.unique (hasDerivAt_const _ 0)
-    exact Complex.ext hre0 him0
+  have hdouble : ∀ k, t k = t (k + 1) → deriv g (t k) = 0 := fun k hk ↦
+    deriv_eq_zero_of_tendsto_merging (fun n ↦ (hG n).1) hg.1 hconv' hg.2.1.continuous hreal
+      (ht k) (hk ▸ ht (k + 1)) hzero (fun n ↦ hsmono n (lt_add_one k)) fun n ↦ hsmall n k
   have h0 := deriv_eq_zero_of_const_on hτ.le hτD htmono htsep htgap hg hreal hconst hdouble
   rw [h0] at hg1
   exact zero_ne_one hg1

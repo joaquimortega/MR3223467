@@ -15,13 +15,6 @@ import OrtegaCerdaSeip.Bernstein.NormalFamily
 
 Working forms with real constants (`LipOn`, `SampWith`, `InterpWith`), Bernstein's inequality,
 divided differences, normal families. See `blueprint/M01_Basic.md`.
-
-## Implementation notes
-
-* Bernstein's inequality for type `π` is in `BernsteinInequality.lean`; the general type follows by
-  a dilation, and type `0` by Liouville's theorem.
-* `MemBernstein.deriv` uses only Phragmén–Lindelöf and Cauchy's estimate, not the sharp constant.
-* Normal families are the vendored `OCS.exists_tendstoLocallyUniformlyOn_of_ultrafilter`.
 -/
 
 open Set Filter Topology AnalysisToolkit
@@ -71,12 +64,26 @@ private lemma norm_sub_le_of_deriv_le (hF : Differentiable ℂ F)
 private lemma memBernstein_const (hτ : 0 ≤ τ) (c : ℂ) : MemBernstein τ (fun _ ↦ c) :=
   ⟨differentiable_const c, isExpTypeLE_const hτ c, ‖c‖, fun _ ↦ le_rfl⟩
 
+/-- An entire function with `|F'(z)| ≤ C e^{τ |Im z|}` grows at most like `C |z| e^{τ |z|}`. -/
+private lemma norm_sub_apply_zero_le (hF : Differentiable ℂ F) (hτ : 0 ≤ τ) {C : ℝ} (hC : 0 ≤ C)
+    (hb : ∀ w, ‖deriv F w‖ ≤ C * Real.exp (τ * |w.im|)) (z : ℂ) :
+    ‖F z - F 0‖ ≤ C * Real.exp (τ * ‖z‖) * ‖z‖ := by
+  have h : ‖F z - F 0‖ ≤ C * Real.exp (τ * ‖z‖) * ‖z - 0‖ := by
+    refine (convex_closedBall (0 : ℂ) ‖z‖).norm_image_sub_le_of_norm_deriv_le
+      (fun w _ ↦ hF w) (fun w hw ↦ (hb w).trans ?_)
+      (Metric.mem_closedBall_self (norm_nonneg z)) (by simp)
+    gcongr
+    exact (Complex.abs_im_le_norm w).trans (by simpa using hw)
+  rwa [sub_zero] at h
+
 /-! ### The norms -/
 
+/-- `‖F‖ ≤ M` if and only if `|F'| ≤ M` on `ℝ`. -/
 theorem lipNorm_le_ofReal_iff (hM : 0 ≤ M) :
     lipNorm F ≤ ENNReal.ofReal M ↔ ∀ x : ℝ, ‖deriv F x‖ ≤ M := by
   simp only [lipNorm, iSup_le_iff, ← ofReal_norm, ENNReal.ofReal_le_ofReal_iff hM]
 
+/-- The norm of `a` in `ℓ^∞_1(Λ)` is at most `M` if and only if `a` is `M`-Lipschitz on `Λ`. -/
 theorem divDiffNorm_le_ofReal_iff (hM : 0 ≤ M) :
     divDiffNorm Λ a ≤ ENNReal.ofReal M ↔ LipOn Λ a M := by
   have key : ∀ x y : ℝ, x ≠ y →
@@ -91,11 +98,13 @@ theorem divDiffNorm_le_ofReal_iff (hM : 0 ≤ M) :
   · simp
   · exact (key x y hxy).1 (h x hx y hy hxy)
 
+/-- A function of `B¹_τ` has a finite norm. -/
 theorem MemLip.lipNorm_ne_top (hF : MemLip τ F) : lipNorm F ≠ ∞ := by
   obtain ⟨C, hC⟩ := hF.2.2.2
   exact ne_top_of_le_ne_top ENNReal.ofReal_ne_top
     ((lipNorm_le_ofReal_iff (le_max_right C 0)).2 fun x ↦ (hC x).trans (le_max_left _ _))
 
+/-- The norm of `ℓ^∞_1(Λ)` is monotone in `Λ`. -/
 theorem divDiffNorm_mono {Γ : Set ℝ} (h : Λ ⊆ Γ) : divDiffNorm Λ a ≤ divDiffNorm Γ a := by
   exact iSup₂_le fun x hx ↦ iSup₂_le fun y hy ↦ iSup_le fun hxy ↦
     le_iSup₂_of_le x (h hx) (le_iSup₂_of_le y (h hy) (le_iSup_of_le hxy le_rfl))
@@ -153,6 +162,7 @@ private lemma SampWith.lipNorm_le (h : SampWith τ Λ K) (hK : 0 ≤ K) (hF : Me
   rw [← hd, ← ENNReal.ofReal_mul hK, lipNorm_le_ofReal_iff (mul_nonneg hK hM)]
   exact h F hF M hM ((divDiffNorm_le_ofReal_iff hM).1 hd.ge)
 
+/-- `Λ` is sampling if and only if it is sampling with some real constant. -/
 theorem isSampling_iff_exists_sampWith : IsSampling τ Λ ↔ ∃ K : ℝ, 0 ≤ K ∧ SampWith τ Λ K := by
   constructor
   · rintro ⟨C, hC⟩
@@ -163,6 +173,8 @@ theorem isSampling_iff_exists_sampWith : IsSampling τ Λ ↔ ∃ K : ℝ, 0 ≤
   · rintro ⟨K, hK, h⟩
     exact ⟨K.toNNReal, fun F hF ↦ h.lipNorm_le hK hF⟩
 
+/-- The sampling constant is at most `K` if and only if `Λ` is sampling with constant `K`; the
+infimum is attained. -/
 theorem samplingConst_le_ofReal_iff (hK : 0 ≤ K) :
     samplingConst τ Λ ≤ ENNReal.ofReal K ↔ SampWith τ Λ K := by
   refine ⟨fun h F hF M hM hL x ↦ ?_, fun h ↦ sInf_le fun F hF ↦ h.lipNorm_le hK hF⟩
@@ -178,6 +190,7 @@ theorem samplingConst_le_ofReal_iff (hK : 0 ≤ K) :
     (tendsto_id.mul_const M).mono_left nhdsWithin_le_nhds
   exact ge_of_tendsto hlim (eventually_nhdsWithin_of_forall key)
 
+/-- `Λ` is sampling if and only if its sampling constant is finite. -/
 theorem isSampling_iff_samplingConst_ne_top : IsSampling τ Λ ↔ samplingConst τ Λ ≠ ∞ := by
   constructor
   · intro h
@@ -187,6 +200,7 @@ theorem isSampling_iff_samplingConst_ne_top : IsSampling τ Λ ↔ samplingConst
     exact isSampling_iff_exists_sampWith.2 ⟨_, ENNReal.toReal_nonneg,
       (samplingConst_le_ofReal_iff ENNReal.toReal_nonneg).1 (ENNReal.ofReal_toReal h).ge⟩
 
+/-- A set which is interpolating with a constant is interpolating. -/
 theorem InterpWith.isInterpolating (h : InterpWith τ Λ K) : IsInterpolating τ Λ := by
   intro a ha
   have hM : 0 ≤ (divDiffNorm Λ a).toReal := ENNReal.toReal_nonneg
@@ -196,6 +210,7 @@ theorem InterpWith.isInterpolating (h : InterpWith τ Λ K) : IsInterpolating τ
 
 /-! ### Algebra of the spaces -/
 
+/-- The derivative of a function of `B_τ` belongs to `B_τ`. -/
 protected theorem MemBernstein.deriv (hτ : 0 ≤ τ) (hf : MemBernstein τ f) :
     MemBernstein τ (deriv f) := by
   obtain ⟨hd, ht, M, hM⟩ := hf
@@ -213,8 +228,8 @@ protected theorem MemBernstein.deriv (hτ : 0 ≤ τ) (hf : MemBernstein τ f) :
   simpa using Complex.norm_deriv_le_of_forall_mem_sphere_norm_le one_pos hd.diffContOnCl h
 
 /-- p. 308: `B_τ ⊆ B¹_τ`. -/
-theorem MemBernstein.memLip (hτ : 0 ≤ τ) (hf : MemBernstein τ f) : MemLip τ f := by
-  exact ⟨hf.1, hf.deriv hτ⟩
+theorem MemBernstein.memLip (hτ : 0 ≤ τ) (hf : MemBernstein τ f) : MemLip τ f :=
+  ⟨hf.1, hf.deriv hτ⟩
 
 /-- p. 308: `f(x) = x` belongs to `B¹_τ`. -/
 theorem memLip_id (hτ : 0 ≤ τ) : MemLip τ (fun z ↦ z) := by
@@ -229,11 +244,13 @@ theorem not_memBernstein_id : ¬ MemBernstein τ (fun z ↦ z) := by
   rw [Complex.norm_real, Real.norm_of_nonneg (by positivity)] at h
   linarith [le_abs_self M]
 
+/-- Constants belong to `B¹_τ`. -/
 theorem memLip_const (hτ : 0 ≤ τ) (c : ℂ) : MemLip τ (fun _ ↦ c) := by
   refine ⟨differentiable_const c, ?_⟩
   rw [deriv_const']
   exact memBernstein_const hτ 0
 
+/-- `B¹_τ` is closed under addition. -/
 theorem MemLip.add {G : ℂ → ℂ} (hF : MemLip τ F) (hG : MemLip τ G) :
     MemLip τ (fun z ↦ F z + G z) := by
   have h : deriv (fun z ↦ F z + G z) = fun z ↦ deriv F z + deriv G z :=
@@ -245,6 +262,7 @@ theorem MemLip.add {G : ℂ → ℂ} (hF : MemLip τ F) (hG : MemLip τ G) :
   exact ⟨hFd.add hGd, hFt.add hGt, C + D,
     fun x ↦ (norm_add_le _ _).trans (add_le_add (hC x) (hD x))⟩
 
+/-- `B¹_τ` is closed under multiplication by constants. -/
 theorem MemLip.const_mul (hF : MemLip τ F) (c : ℂ) : MemLip τ (fun z ↦ c * F z) := by
   have h : deriv (fun z ↦ c * F z) = fun z ↦ c * deriv F z :=
     funext fun z ↦ deriv_const_mul c (hF.1 z)
@@ -296,8 +314,9 @@ theorem MemLip.conj_conj (hF : MemLip τ F) :
   · rw [Complex.norm_conj, Complex.conj_ofReal]
     exact hC x
 
-theorem MemLip.mono {σ : ℝ} (hF : MemLip τ F) (h : τ ≤ σ) : MemLip σ F := by
-  exact ⟨hF.1, hF.2.1, hF.2.2.1.mono h, hF.2.2.2⟩
+/-- `B¹_τ` increases with the type `τ`. -/
+theorem MemLip.mono {σ : ℝ} (hF : MemLip τ F) (h : τ ≤ σ) : MemLip σ F :=
+  ⟨hF.1, hF.2.1, hF.2.2.1.mono h, hF.2.2.2⟩
 
 /-- A function of `B¹_τ` has exponential type at most `τ`. -/
 theorem MemLip.isExpTypeLE (hτ : 0 ≤ τ) (hF : MemLip τ F) : IsExpTypeLE τ F := by
@@ -305,17 +324,11 @@ theorem MemLip.isExpTypeLE (hτ : 0 ≤ τ) (hF : MemLip τ F) : IsExpTypeLE τ 
   have hC0 : 0 ≤ C := (norm_nonneg _).trans (hC 0)
   intro ε hε
   refine ⟨‖F 0‖ + C / ε, fun z ↦ ?_⟩
-  have h1 : ‖F z - F 0‖ ≤ C * Real.exp (τ * ‖z‖) * ‖z - 0‖ := by
-    refine (convex_closedBall (0 : ℂ) ‖z‖).norm_image_sub_le_of_norm_deriv_le
-      (fun w _ ↦ hF.1 w) (fun w hw ↦ ?_) (Metric.mem_closedBall_self (norm_nonneg z)) (by simp)
-    refine (hFt.norm_le_mul_exp_abs_im hFd hC w).trans ?_
-    gcongr
-    exact (Complex.abs_im_le_norm w).trans (by simpa using hw)
+  have h1 := norm_sub_apply_zero_le hF.1 hτ hC0 (hFt.norm_le_mul_exp_abs_im hFd hC) z
   have h2 : ‖z‖ ≤ Real.exp (ε * ‖z‖) / ε := by
     rw [le_div_iff₀ hε, mul_comm]
     linarith [Real.add_one_le_exp (ε * ‖z‖)]
   have h3 : 1 ≤ Real.exp ((τ + ε) * ‖z‖) := Real.one_le_exp (by positivity)
-  rw [sub_zero] at h1
   calc ‖F z‖ ≤ ‖F 0‖ + ‖F z - F 0‖ := norm_le_norm_add_norm_sub' _ _
     _ ≤ ‖F 0‖ * Real.exp ((τ + ε) * ‖z‖) +
         C * Real.exp (τ * ‖z‖) * (Real.exp (ε * ‖z‖) / ε) :=
@@ -363,14 +376,18 @@ theorem MemBernstein.norm_deriv_le (hτ : 0 ≤ τ) (hf : MemBernstein τ f)
     field_simp
   exact le_of_mul_le_mul_left (e ▸ h) hr0
 
+/-- If `|F'| ≤ M` on `ℝ`, then `|F'(z)| ≤ M e^{τ |Im z|}`. -/
 theorem MemLip.norm_deriv_le (hF : MemLip τ F) (hM : ∀ x : ℝ, ‖deriv F x‖ ≤ M) (z : ℂ) :
     ‖deriv F z‖ ≤ M * Real.exp (τ * |z.im|) := by
   exact hF.2.2.1.norm_le_mul_exp_abs_im hF.2.1 hM z
 
+/-- If `|F'| ≤ M` on `ℝ`, then `F` is `M`-Lipschitz on `ℝ`. -/
 theorem MemLip.norm_sub_le (hF : MemLip τ F) (hM : ∀ x : ℝ, ‖deriv F x‖ ≤ M) (x y : ℝ) :
     ‖F x - F y‖ ≤ M * |x - y| := by
   exact norm_sub_le_of_deriv_le hF.1 hM x y
 
+/-- If `|F'| ≤ M` on `ℝ`, then `F` is Lipschitz on the strip `|Im z| ≤ A`, with constant `M e^{τ
+A}`. -/
 theorem MemLip.norm_sub_le_strip (hτ : 0 ≤ τ) (hF : MemLip τ F) (hM : ∀ x : ℝ, ‖deriv F x‖ ≤ M)
     {A : ℝ} {z w : ℂ} (hz : |z.im| ≤ A) (hw : |w.im| ≤ A) :
     ‖F z - F w‖ ≤ M * Real.exp (τ * A) * ‖z - w‖ := by
@@ -469,14 +486,7 @@ theorem MemLip.exists_tendstoLocallyUniformly {ι : Type*} (𝒰 : Ultrafilter �
   have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM i₀ 0)
   have hbound : ∀ i, ∀ z ∈ (univ : Set ℂ), ‖F i z‖ ≤ A + M * Real.exp (τ * ‖z‖) * ‖z‖ := by
     intro i z _
-    have h1 : ‖F i z - F i 0‖ ≤ M * Real.exp (τ * ‖z‖) * ‖z - 0‖ := by
-      refine (convex_closedBall (0 : ℂ) ‖z‖).norm_image_sub_le_of_norm_deriv_le
-        (fun w _ ↦ (hF i).1 w) (fun w hw ↦ ?_) (Metric.mem_closedBall_self (norm_nonneg z))
-        (by simp)
-      refine ((hF i).norm_deriv_le (hM i) w).trans ?_
-      gcongr
-      exact (Complex.abs_im_le_norm w).trans (by simpa using hw)
-    rw [sub_zero] at h1
+    have h1 := norm_sub_apply_zero_le (hF i).1 hτ hM0 ((hF i).norm_deriv_le (hM i)) z
     exact (norm_le_norm_add_norm_sub' _ (F i 0)).trans (add_le_add (hA i) h1)
   obtain ⟨G, hGd, -, hG⟩ := OCS.exists_tendstoLocallyUniformlyOn_of_ultrafilter 𝒰 isOpen_univ
     (fun i ↦ (hF i).1.differentiableOn) (by fun_prop) hbound

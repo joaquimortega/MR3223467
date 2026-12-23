@@ -6,19 +6,13 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import BandlimitedLipschitz.Defs
+import AnalysisToolkit.Sequences.Separated
+import TauCeti.Algebra.Order.Floor.Ring
 
 /-!
 # Sequences of real points: splitting, enumeration, densities, extension of data
 
 No function theory here. See `blueprint/M02_Sequences.md`.
-
-## Implementation notes
-
-* The density lemmas about displacements, finite sets and half sequences all follow from one private
-  comparison lemma, `density_transfer`.
-* In `exists_union_lowerDensity_pos` the hypothesis on intervals with at most two points is used to
-  bound the number of points of `Λ` in intervals of length one. It is mathematically redundant: the
-  bound `D⁺(Λ) < d` already gives such a bound.
 -/
 
 open Set Filter Topology
@@ -32,6 +26,7 @@ variable {Λ Γ : Set ℝ} {ε η : ℝ}
 
 /-! ### Separation and splitting -/
 
+/-- A subset of a separated set is separated. -/
 theorem IsSeparated.mono (h : IsSeparated Γ) (hs : Λ ⊆ Γ) : IsSeparated Λ := by
   obtain ⟨δ, hδ, h⟩ := h
   exact ⟨δ, hδ, fun x hx y hy hxy ↦ h x (hs hx) y (hs hy) hxy⟩
@@ -65,18 +60,12 @@ protected theorem IsSeparated.insert (h : IsSeparated Λ) (ξ : ℝ) : IsSeparat
     exact hξη x hx
   · exact hηδ.trans (h x hx y hy hxy)
 
+/-- A separated set is locally finite. -/
 theorem IsSeparated.finite_inter_Icc (h : IsSeparated Λ) (x y : ℝ) : (Λ ∩ Icc x y).Finite := by
   obtain ⟨δ, hδ, h⟩ := h
-  refine Set.Finite.of_finite_image (f := fun z ↦ ⌊z / δ⌋)
-    ((finite_Icc ⌊x / δ⌋ ⌊y / δ⌋).subset ?_) ?_
-  · rintro _ ⟨z, ⟨-, hz⟩, rfl⟩
-    exact ⟨Int.floor_le_floor (by gcongr; exact hz.1),
-      Int.floor_le_floor (by gcongr; exact hz.2)⟩
-  · intro u hu v hv huv
-    by_contra hne
-    have h1 := Int.abs_sub_lt_one_of_floor_eq_floor huv
-    rw [← sub_div, abs_div, abs_of_pos hδ, div_lt_one hδ] at h1
-    exact absurd (h u hu.1 v hv.1 hne) (not_le.2 h1)
+  refine TauCeti.finite_inter_Icc_of_forall_le_sub hδ (fun a ha b hb hab ↦ ?_) x y
+  rw [← abs_of_pos (sub_pos.2 hab)]
+  exact h b hb a ha hab.ne'
 
 /-- The points of `Λ` that have another point of `Λ` on their left at distance less than `η`. -/
 def secondPoints (Λ : Set ℝ) (η : ℝ) : Set ℝ :=
@@ -258,22 +247,27 @@ theorem exists_mem_Ioo_forall_le_abs_sub (N : ℕ) (hη : 0 < η) :
 private def cnt (Λ : Set ℝ) (x R : ℝ) : ℝ≥0∞ :=
   ((Λ ∩ Ioo x (x + R)).encard : ℝ≥0∞)
 
+/-- The number of points of an interval grows with the set. -/
 private theorem cnt_mono (h : Λ ⊆ Γ) (x R : ℝ) : cnt Λ x R ≤ cnt Γ x R :=
   ENat.toENNReal_le.2 (encard_le_encard (inter_subset_inter_left _ h))
 
+/-- The upper density is monotone in the set. -/
 theorem upperDensity_mono (h : Λ ⊆ Γ) : upperDensity Λ ≤ upperDensity Γ := by
   refine limsup_le_limsup (Eventually.of_forall fun R ↦ ?_)
   exact ENNReal.div_le_div_right (iSup_mono fun x ↦ cnt_mono h x R) _
 
+/-- The lower density is monotone in the set. -/
 theorem lowerDensity_mono (h : Λ ⊆ Γ) : lowerDensity Λ ≤ lowerDensity Γ := by
   refine liminf_le_liminf (Eventually.of_forall fun R ↦ ?_)
   exact ENNReal.div_le_div_right (iInf_mono fun x ↦ cnt_mono h x R) _
 
+/-- The lower density is at most the upper density. -/
 theorem lowerDensity_le_upperDensity : lowerDensity Λ ≤ upperDensity Λ := by
   refine (liminf_le_liminf (Eventually.of_forall fun R ↦ ?_)).trans (liminf_le_limsup)
   exact ENNReal.div_le_div_right
     ((iInf_le (fun x ↦ cnt Λ x R) 0).trans (le_iSup (fun x ↦ cnt Λ x R) 0)) _
 
+/-- The upper density is subadditive. -/
 theorem upperDensity_union_le : upperDensity (Λ ∪ Γ) ≤ upperDensity Λ + upperDensity Γ := by
   refine (limsup_le_limsup (Eventually.of_forall fun R ↦ ?_)).trans (ENNReal.limsup_add_le _ _)
   rw [Pi.add_apply, ← ENNReal.add_div]
@@ -282,6 +276,7 @@ theorem upperDensity_union_le : upperDensity (Λ ∪ Γ) ≤ upperDensity Λ + u
   rw [union_inter_distrib_right]
   exact (ENat.toENNReal_le.2 (encard_union_le _ _)).trans_eq (ENat.toENNReal_add _ _)
 
+/-- `D⁻(Λ) > d` if and only if every long interval has at least `d' R` points, for a `d' > d`. -/
 theorem lt_lowerDensity_iff {d : ℝ} (hd : 0 ≤ d) :
     ENNReal.ofReal d < lowerDensity Λ ↔ ∃ d' : ℝ, d < d' ∧ ∃ R₀ : ℝ, 0 < R₀ ∧ ∀ R : ℝ, R₀ ≤ R →
       ∀ x : ℝ, ENNReal.ofReal (d' * R) ≤ ((Λ ∩ Ioo x (x + R)).encard : ℝ≥0∞) := by
@@ -305,6 +300,7 @@ theorem lt_lowerDensity_iff {d : ℝ} (hd : 0 ≤ d) :
       (Or.inl ENNReal.ofReal_ne_top), ← ENNReal.ofReal_mul (hd.trans hd'.le)]
     exact le_iInf (h R hR)
 
+/-- `D⁺(Λ) < d` if and only if every long interval has at most `d' R` points, for a `d' < d`. -/
 theorem upperDensity_lt_iff {d : ℝ} (hd : 0 < d) :
     upperDensity Λ < ENNReal.ofReal d ↔ ∃ d' : ℝ, 0 ≤ d' ∧ d' < d ∧ ∃ R₀ : ℝ, 0 < R₀ ∧
       ∀ R : ℝ, R₀ ≤ R → ∀ x : ℝ,
@@ -388,6 +384,7 @@ private theorem density_transfer {a c K : ℝ} (ha : 0 < a) (hc : 0 ≤ c) (hK :
     rw [mul_comm]
     exact ENNReal.mul_le_of_le_div h6.le
 
+/-- Removing finitely many points does not change the lower density. -/
 theorem lowerDensity_diff_finite {T : Set ℝ} (hT : T.Finite) :
     lowerDensity (Λ \ T) = lowerDensity Λ := by
   refine le_antisymm (lowerDensity_mono sdiff_subset) ?_
@@ -437,10 +434,12 @@ theorem upperDensity_image_of_abs_sub_le {φ : ℝ → ℝ} (hφ : InjOn φ Λ)
     (h : ∀ x ∈ Λ, |φ x - x| ≤ ε) : upperDensity (φ '' Λ) = upperDensity Λ := by
   exact (density_image_of_abs_sub_le hφ h).1
 
+/-- An injective displacement of bounded size does not change the lower density. -/
 theorem lowerDensity_image_of_abs_sub_le {φ : ℝ → ℝ} (hφ : InjOn φ Λ)
     (h : ∀ x ∈ Λ, |φ x - x| ≤ ε) : lowerDensity (φ '' Λ) = lowerDensity Λ := by
   exact (density_image_of_abs_sub_le hφ h).2
 
+/-- The dilation by `r > 0` divides the lower density by `r`. -/
 theorem lowerDensity_image_const_mul {r : ℝ} (hr : 0 < r) :
     lowerDensity ((fun x ↦ r * x) '' Λ) = lowerDensity Λ / ENNReal.ofReal r := by
   have hcnt : ∀ x R : ℝ, cnt ((fun x ↦ r * x) '' Λ) x R = cnt Λ (x / r) (R / r) := by
@@ -455,9 +454,7 @@ theorem lowerDensity_image_const_mul {r : ℝ} (hr : 0 < r) :
     simp_rw [hcnt]
     exact (Equiv.divRight₀ r hr.ne').iInf_comp (g := fun x ↦ cnt Λ x (R / r))
   set g : ℝ → ℝ≥0∞ := fun R ↦ (⨅ x, cnt Λ x R) / ENNReal.ofReal R with hg
-  have hmap : map (fun R ↦ R / r) atTop = atTop := by
-    have := (OrderIso.divRight₀ r hr).map_atTop
-    exact this
+  have hmap : map (fun R ↦ R / r) atTop = atTop := (OrderIso.divRight₀ r hr).map_atTop
   have hg' : liminf (fun R ↦ g (R / r)) atTop = lowerDensity Λ := by
     change liminf (g ∘ fun R ↦ R / r) atTop = liminf g atTop
     rw [liminf_comp, hmap]
@@ -556,6 +553,129 @@ theorem density_half {l : ℤ → ℝ} (hl : StrictMono l) (i : ℤ)
     · rwa [ENNReal.div_eq_inv_mul]
   exact ⟨half _ _ h1.2 h2.2, half _ _ h1.1 h2.1⟩
 
+/-- A union of two separated sequences has a bounded number of points in the intervals of length
+one. -/
+private theorem exists_encard_inter_Icc_le
+    (hΛ : ∃ ε : ℝ, 0 < ε ∧ ∀ x : ℝ, (Λ ∩ Ioo x (x + ε)).encard ≤ 2) :
+    ∃ N : ℕ, ∀ x : ℝ, (Λ ∩ Icc x (x + 1)).encard ≤ N := by
+  obtain ⟨Λ₁, Λ₂, h₁, h₂, -, rfl⟩ := exists_separated_union_iff.2 hΛ
+  have one : ∀ M : Set ℝ, IsSeparated M → ∃ N : ℕ, ∀ x : ℝ, (M ∩ Icc x (x + 1)).encard ≤ N := by
+    intro M hM
+    have hM' : AnalysisToolkit.IsSeparatedFor dist M := by
+      simpa only [AnalysisToolkit.IsSeparatedFor, Real.dist_eq, IsSeparated] using hM
+    obtain ⟨N, hN⟩ := hM'.exists_encard_inter_ball_le 1
+    refine ⟨N, fun x ↦ (encard_le_encard (inter_subset_inter_right _ fun z hz ↦ ?_)).trans
+      (hN (x + 1 / 2))⟩
+    rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+    constructor <;> linarith [hz.1, hz.2]
+  obtain ⟨N₁, hN₁⟩ := one Λ₁ h₁
+  obtain ⟨N₂, hN₂⟩ := one Λ₂ h₂
+  refine ⟨N₁ + N₂, fun x ↦ ?_⟩
+  rw [union_inter_distrib_right, Nat.cast_add]
+  exact (encard_union_le _ _).trans (add_le_add (hN₁ x) (hN₂ x))
+
+/-- A sequence with one point `t j` in each `[j L, j L + 1]`, `L ≥ 4`, has gaps at least `3`. -/
+private theorem three_le_sub_of_mem_window {t : ℤ → ℝ} {L : ℝ} (hL : 4 ≤ L)
+    (ht1 : ∀ j : ℤ, j * L < t j) (ht2 : ∀ j : ℤ, t j < j * L + 1) {i j : ℤ} (hij : i < j) :
+    3 ≤ t j - t i := by
+  have h1 : (i : ℝ) + 1 ≤ j := by exact_mod_cast hij
+  have h3 := mul_le_mul_of_nonneg_right h1 (show (0 : ℝ) ≤ L by linarith)
+  linarith [ht1 j, ht2 i]
+
+/-- A sequence with one point in each `[j L, j L + 1]` has `R / L + O(1)` points in an interval of
+length `R`. -/
+private theorem cnt_range_of_mem_window {t : ℤ → ℝ} {L : ℝ} (hL : 4 ≤ L)
+    (ht1 : ∀ j : ℤ, j * L < t j) (ht2 : ∀ j : ℤ, t j < j * L + 1) (x : ℝ) {R : ℝ} (hR : 1 ≤ R) :
+    cnt (range t) x R ≤ ENNReal.ofReal (R / L + 2) ∧
+      ENNReal.ofReal (R / L - 2) ≤ cnt (range t) x R := by
+  have hL0 : 0 < L := by linarith
+  have htinj : Function.Injective t := StrictMono.injective fun i j hij ↦ by
+    linarith [three_le_sub_of_mem_window hL ht1 ht2 hij]
+  have e1 : (x + R) / L - (x - 1) / L = R / L + 1 / L := by ring
+  have e2 : (x + R - 1) / L - x / L = R / L - 1 / L := by ring
+  have hL1 : 1 / L ≤ 1 := (div_le_one hL0).2 (by linarith)
+  constructor
+  · have hsub : range t ∩ Ioo x (x + R) ⊆
+        t '' ↑(Finset.Icc ⌈(x - 1) / L⌉ ⌊(x + R) / L⌋) := by
+      rintro _ ⟨⟨j, rfl⟩, h1, h2⟩
+      refine ⟨j, ?_, rfl⟩
+      rw [Finset.coe_Icc, mem_Icc, Int.ceil_le, Int.le_floor, div_le_iff₀ hL0,
+        le_div_iff₀ hL0]
+      constructor <;> linarith [ht1 j, ht2 j]
+    have h3 := (encard_le_encard hsub).trans (encard_image_le _ _)
+    rw [encard_coe_eq_coe_finsetCard] at h3
+    refine (ENat.toENNReal_le.2 h3).trans ?_
+    rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have h4 : (x - 1) / L ≤ (x + R) / L := by gcongr; linarith
+    have h5 : ⌈(x - 1) / L⌉ ≤ ⌊(x + R) / L⌋ + 1 := by
+      refine Int.ceil_le.2 (h4.trans ?_)
+      push_cast
+      exact (Int.lt_floor_add_one _).le
+    have h6 := Int.card_Icc_of_le _ _ h5
+    have h7 : ((Finset.Icc ⌈(x - 1) / L⌉ ⌊(x + R) / L⌋).card : ℝ) =
+        ⌊(x + R) / L⌋ + 1 - ⌈(x - 1) / L⌉ := by exact_mod_cast h6
+    rw [h7]
+    linarith [Int.floor_le ((x + R) / L), Int.le_ceil ((x - 1) / L)]
+  · have hsub : t '' ↑(Finset.Icc ⌈x / L⌉ ⌊(x + R - 1) / L⌋) ⊆ range t ∩ Ioo x (x + R) := by
+      rintro _ ⟨j, hj, rfl⟩
+      rw [Finset.coe_Icc, mem_Icc, Int.ceil_le, Int.le_floor, div_le_iff₀ hL0,
+        le_div_iff₀ hL0] at hj
+      exact ⟨mem_range_self j, by linarith [ht1 j, hj.1], by linarith [ht2 j, hj.2]⟩
+    have h3 := encard_le_encard hsub
+    rw [htinj.encard_image, encard_coe_eq_coe_finsetCard] at h3
+    refine le_trans ?_ (ENat.toENNReal_le.2 h3)
+    rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have h6 := Int.self_le_toNat (⌊(x + R - 1) / L⌋ + 1 - ⌈x / L⌉)
+    rw [← Int.card_Icc] at h6
+    have h7 : (⌊(x + R - 1) / L⌋ : ℝ) + 1 - ⌈x / L⌉ ≤
+        ((Finset.Icc ⌈x / L⌉ ⌊(x + R - 1) / L⌋).card : ℝ) := by exact_mod_cast h6
+    linarith [Int.lt_floor_add_one ((x + R - 1) / L), Int.ceil_lt_add_one (x / L)]
+
+/-- Adding to `Λ` a sequence with one point in each `[j L, j L + 1]` raises the upper density by at
+most `1 / L`. -/
+private theorem upperDensity_union_range_lt {t : ℤ → ℝ} {L d d' R₀ : ℝ} (hd : 0 < d)
+    (hd'0 : 0 ≤ d') (hR₀ : 0 < R₀)
+    (hup : ∀ R : ℝ, R₀ ≤ R → ∀ x : ℝ, cnt Λ x R ≤ ENNReal.ofReal (d' * R)) (hL : 4 ≤ L)
+    (hLd : d' + 1 / L < d) (ht1 : ∀ j : ℤ, j * L < t j) (ht2 : ∀ j : ℤ, t j < j * L + 1) :
+    upperDensity (Λ ∪ range t) < ENNReal.ofReal d := by
+  have hL0 : 0 < L := by linarith
+  set e := (d' + 1 / L + d) / 2 with he
+  have he1 : d' + 1 / L < e := by rw [he]; linarith
+  have he2 : e < d := by rw [he]; linarith
+  have he0 : 0 ≤ e := (add_nonneg hd'0 (one_div_pos.2 hL0).le).trans he1.le
+  refine (upperDensity_lt_iff hd).2 ⟨e, he0, he2, max (max R₀ 1) (2 / (e - (d' + 1 / L))),
+    lt_max_of_lt_left (lt_max_of_lt_left hR₀), fun R hR x ↦ ?_⟩
+  have hR1 : R₀ ≤ R := (le_max_left _ _).trans ((le_max_left _ _).trans hR)
+  have hR2 : 1 ≤ R := (le_max_right _ _).trans ((le_max_left _ _).trans hR)
+  have hR3 := (le_max_right _ _).trans hR
+  rw [div_le_iff₀ (sub_pos.2 he1)] at hR3
+  have h3 : cnt (Λ ∪ range t) x R ≤ cnt Λ x R + cnt (range t) x R := by
+    rw [cnt, union_inter_distrib_right]
+    exact (ENat.toENNReal_le.2 (encard_union_le _ _)).trans_eq (ENat.toENNReal_add _ _)
+  refine h3.trans ((add_le_add (hup R hR1 x)
+    (cnt_range_of_mem_window hL ht1 ht2 x hR2).1).trans ?_)
+  rw [← ENNReal.ofReal_add (mul_nonneg hd'0 (by linarith)) (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have h4 : R / L = 1 / L * R := by ring
+  linarith
+
+/-- A sequence with one point in each `[j L, j L + 1]` has positive lower density. -/
+private theorem lowerDensity_range_pos_of_mem_window {t : ℤ → ℝ} {L : ℝ} (hL : 4 ≤ L)
+    (ht1 : ∀ j : ℤ, j * L < t j) (ht2 : ∀ j : ℤ, t j < j * L + 1) :
+    0 < lowerDensity (range t) := by
+  have hL0 : 0 < L := by linarith
+  have h0 : ENNReal.ofReal 0 < lowerDensity (range t) := by
+    refine (lt_lowerDensity_iff le_rfl).2 ⟨1 / (2 * L), by positivity, 4 * L, by positivity,
+      fun R hR x ↦ ?_⟩
+    refine le_trans (ENNReal.ofReal_le_ofReal ?_)
+      (cnt_range_of_mem_window hL ht1 ht2 x (by linarith)).2
+    have h1 : 4 ≤ R / L := (le_div_iff₀ hL0).2 hR
+    have h2 : 1 / (2 * L) * R = R / L / 2 := by ring
+    linarith
+  rwa [ENNReal.ofReal_zero] at h0
+
 /-- **Corollary 5**, the geometric part: a sequence with `D⁺(Λ) < d` can be completed to one with
 positive lower density, without points close to `Λ`. -/
 theorem exists_union_lowerDensity_pos {d : ℝ} (hd : 0 < d)
@@ -564,113 +684,32 @@ theorem exists_union_lowerDensity_pos {d : ℝ} (hd : 0 < d)
     ∃ T : Set ℝ, Disjoint Λ T ∧ IsSeparated T ∧
       (∃ κ : ℝ, 0 < κ ∧ ∀ x ∈ Λ, ∀ t ∈ T, κ ≤ |x - t|) ∧
       upperDensity (Λ ∪ T) < ENNReal.ofReal d ∧ 0 < lowerDensity (Λ ∪ T) := by
-  obtain ⟨ε, hε, h2⟩ := hΛ
   obtain ⟨d', hd'0, hd', R₀, hR₀, hup⟩ := (upperDensity_lt_iff hd).1 hD
-  obtain ⟨N, hN⟩ : ∃ N : ℕ, ∀ x : ℝ, (Λ ∩ Icc x (x + 1)).encard ≤ N := by
-    obtain ⟨Λ₁, Λ₂, ⟨δ₁, hδ₁, h₁⟩, ⟨δ₂, hδ₂, h₂⟩, -, rfl⟩ :=
-      exists_separated_union_iff.2 ⟨ε, hε, h2⟩
-    have one : ∀ (M : Set ℝ) (δ : ℝ), 0 < δ → (∀ u ∈ M, ∀ v ∈ M, u ≠ v → δ ≤ |u - v|) →
-        ∃ N : ℕ, ∀ x : ℝ, (M ∩ Icc x (x + 1)).encard ≤ N := by
-      intro M δ hδ hM
-      refine ⟨⌊1 / δ⌋₊ + 2, fun x ↦ ?_⟩
-      have hinj : InjOn (fun z ↦ ⌊(z - x) / δ⌋₊) (M ∩ Icc x (x + 1)) := by
-        intro u hu v hv huv
-        by_contra hne
-        have hu0 : 0 ≤ (u - x) / δ := div_nonneg (by linarith [hu.2.1]) hδ.le
-        have hv0 : 0 ≤ (v - x) / δ := div_nonneg (by linarith [hv.2.1]) hδ.le
-        have h3 : ⌊(u - x) / δ⌋ = ⌊(v - x) / δ⌋ := by
-          rw [← Int.natCast_floor_eq_floor hu0, ← Int.natCast_floor_eq_floor hv0]
-          exact congrArg _ huv
-        have h4 := Int.abs_sub_lt_one_of_floor_eq_floor h3
-        rw [← sub_div, sub_sub_sub_cancel_right, abs_div, abs_of_pos hδ, div_lt_one hδ] at h4
-        exact absurd (hM u hu.1 v hv.1 hne) (not_le.2 h4)
-      have hsub : (fun z ↦ ⌊(z - x) / δ⌋₊) '' (M ∩ Icc x (x + 1)) ⊆
-          ↑(Finset.range (⌊1 / δ⌋₊ + 2)) := by
-        rintro _ ⟨z, hz, rfl⟩
-        have : ⌊(z - x) / δ⌋₊ ≤ ⌊1 / δ⌋₊ :=
-          Nat.floor_le_floor (by gcongr; linarith [hz.2.2])
-        rw [Finset.coe_range, mem_Iio]
-        change ⌊(z - x) / δ⌋₊ < ⌊1 / δ⌋₊ + 2
-        omega
-      rw [← hinj.encard_image]
-      refine (encard_le_encard hsub).trans_eq ?_
-      rw [encard_coe_eq_coe_finsetCard, Finset.card_range]
-    obtain ⟨N₁, hN₁⟩ := one Λ₁ δ₁ hδ₁ h₁
-    obtain ⟨N₂, hN₂⟩ := one Λ₂ δ₂ hδ₂ h₂
-    refine ⟨N₁ + N₂, fun x ↦ ?_⟩
-    rw [union_inter_distrib_right, Nat.cast_add]
-    exact (encard_union_le _ _).trans (add_le_add (hN₁ x) (hN₂ x))
+  obtain ⟨N, hN⟩ := exists_encard_inter_Icc_le hΛ
+  -- the new points are one in each window `[j L, j L + 1]`, away from `Λ`
   set L : ℝ := max 4 (4 / (d - d'))
   have hL4 : 4 ≤ L := le_max_left _ _
   have hL0 : 0 < L := by linarith
   have hdd : 0 < d - d' := sub_pos.2 hd'
-  have hLd : 1 / L < d - d' := by
+  have hLd : d' + 1 / L < d := by
     have h1 : 4 / (d - d') ≤ L := le_max_right _ _
     rw [div_le_iff₀ hdd] at h1
-    rw [div_lt_iff₀ hL0]
+    have : 1 / L < d - d' := by
+      rw [div_lt_iff₀ hL0]
+      linarith
     linarith
   obtain ⟨κ, hκ, hgap⟩ := exists_mem_Ioo_forall_le_abs_sub N one_pos
   choose t ht1 ht2 ht3 using fun j : ℤ ↦ hgap Λ hN (j * L)
-  have hsep : ∀ i j : ℤ, i < j → 3 ≤ t j - t i := by
-    intro i j hij
-    have h1 : (i : ℝ) + 1 ≤ j := by exact_mod_cast hij
-    have h3 := mul_le_mul_of_nonneg_right h1 hL0.le
-    linarith [ht1 j, ht2 i]
-  have htinj : Function.Injective t := by
-    intro i j hij
-    rcases lt_trichotomy i j with h | h | h
-    · linarith [hsep i j h]
-    · exact h
-    · linarith [hsep j i h]
+  have htl : ∀ j : ℤ, j * L < t j := fun j ↦ by linarith [ht1 j]
+  have htu : ∀ j : ℤ, t j < j * L + 1 := fun j ↦ by linarith [ht2 j]
   have hdist : ∀ x ∈ Λ, ∀ s ∈ range t, κ ≤ |x - s| := by
     rintro x hx _ ⟨j, rfl⟩
     rw [abs_sub_comm]
     exact ht3 j x hx
-  have hcount : ∀ x R : ℝ, 1 ≤ R → cnt (range t) x R ≤ ENNReal.ofReal (R / L + 2) ∧
-      ENNReal.ofReal (R / L - 2) ≤ cnt (range t) x R := by
-    intro x R hR
-    have e1 : (x + R) / L - (x - 1) / L = R / L + 1 / L := by ring
-    have e2 : (x + R - 1) / L - x / L = R / L - 1 / L := by ring
-    have hL1 : 1 / L ≤ 1 := (div_le_one hL0).2 (by linarith)
-    constructor
-    · have hsub : range t ∩ Ioo x (x + R) ⊆
-          t '' ↑(Finset.Icc ⌈(x - 1) / L⌉ ⌊(x + R) / L⌋) := by
-        rintro _ ⟨⟨j, rfl⟩, h1, h2⟩
-        refine ⟨j, ?_, rfl⟩
-        rw [Finset.coe_Icc, mem_Icc, Int.ceil_le, Int.le_floor, div_le_iff₀ hL0,
-          le_div_iff₀ hL0]
-        constructor <;> linarith [ht1 j, ht2 j]
-      have h3 := (encard_le_encard hsub).trans (encard_image_le _ _)
-      rw [encard_coe_eq_coe_finsetCard] at h3
-      refine (ENat.toENNReal_le.2 h3).trans ?_
-      rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have h4 : (x - 1) / L ≤ (x + R) / L := by gcongr; linarith
-      have h5 : ⌈(x - 1) / L⌉ ≤ ⌊(x + R) / L⌋ + 1 := by
-        refine Int.ceil_le.2 (h4.trans ?_)
-        push_cast
-        exact (Int.lt_floor_add_one _).le
-      have h6 := Int.card_Icc_of_le _ _ h5
-      have h7 : ((Finset.Icc ⌈(x - 1) / L⌉ ⌊(x + R) / L⌋).card : ℝ) =
-          ⌊(x + R) / L⌋ + 1 - ⌈(x - 1) / L⌉ := by exact_mod_cast h6
-      rw [h7]
-      linarith [Int.floor_le ((x + R) / L), Int.le_ceil ((x - 1) / L)]
-    · have hsub : t '' ↑(Finset.Icc ⌈x / L⌉ ⌊(x + R - 1) / L⌋) ⊆ range t ∩ Ioo x (x + R) := by
-        rintro _ ⟨j, hj, rfl⟩
-        rw [Finset.coe_Icc, mem_Icc, Int.ceil_le, Int.le_floor, div_le_iff₀ hL0,
-          le_div_iff₀ hL0] at hj
-        exact ⟨mem_range_self j, by linarith [ht1 j, hj.1], by linarith [ht2 j, hj.2]⟩
-      have h3 := encard_le_encard hsub
-      rw [htinj.encard_image, encard_coe_eq_coe_finsetCard] at h3
-      refine le_trans ?_ (ENat.toENNReal_le.2 h3)
-      rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have h6 := Int.self_le_toNat (⌊(x + R - 1) / L⌋ + 1 - ⌈x / L⌉)
-      rw [← Int.card_Icc] at h6
-      have h7 : (⌊(x + R - 1) / L⌋ : ℝ) + 1 - ⌈x / L⌉ ≤
-          ((Finset.Icc ⌈x / L⌉ ⌊(x + R - 1) / L⌋).card : ℝ) := by exact_mod_cast h6
-      linarith [Int.lt_floor_add_one ((x + R - 1) / L), Int.ceil_lt_add_one (x / L)]
-  refine ⟨range t, ?_, ⟨3, three_pos, ?_⟩, ⟨κ, hκ, hdist⟩, ?_, ?_⟩
+  refine ⟨range t, ?_, ⟨3, three_pos, ?_⟩, ⟨κ, hκ, hdist⟩,
+    upperDensity_union_range_lt hd hd'0 hR₀ hup hL4 hLd htl htu,
+    (lowerDensity_range_pos_of_mem_window hL4 htl htu).trans_le
+      (lowerDensity_mono subset_union_right)⟩
   · refine disjoint_left.2 fun x hx hxt ↦ ?_
     have := hdist x hx x hxt
     rw [sub_self, abs_zero] at this
@@ -678,185 +717,193 @@ theorem exists_union_lowerDensity_pos {d : ℝ} (hd : 0 < d)
   · rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ hne
     rcases lt_trichotomy i j with h | h | h
     · rw [abs_sub_comm]
-      exact (hsep i j h).trans (le_abs_self _)
+      exact (three_le_sub_of_mem_window hL4 htl htu h).trans (le_abs_self _)
     · exact absurd (congrArg t h) hne
-    · exact (hsep j i h).trans (le_abs_self _)
-  · set e := (d' + 1 / L + d) / 2 with he
-    have he1 : d' + 1 / L < e := by rw [he]; linarith
-    have he2 : e < d := by rw [he]; linarith
-    have he0 : 0 ≤ e := (add_nonneg hd'0 (by positivity)).trans he1.le
-    refine (upperDensity_lt_iff hd).2 ⟨e, he0, he2, max (max R₀ 1) (2 / (e - (d' + 1 / L))),
-      lt_max_of_lt_left (lt_max_of_lt_left hR₀), fun R hR x ↦ ?_⟩
-    have hR1 : R₀ ≤ R := (le_max_left _ _).trans ((le_max_left _ _).trans hR)
-    have hR2 : 1 ≤ R := (le_max_right _ _).trans ((le_max_left _ _).trans hR)
-    have hR3 := (le_max_right _ _).trans hR
-    rw [div_le_iff₀ (sub_pos.2 he1)] at hR3
-    have h3 : cnt (Λ ∪ range t) x R ≤ cnt Λ x R + cnt (range t) x R := by
-      rw [cnt, union_inter_distrib_right]
-      exact (ENat.toENNReal_le.2 (encard_union_le _ _)).trans_eq (ENat.toENNReal_add _ _)
-    refine h3.trans ((add_le_add (hup R hR1 x) (hcount x R hR2).1).trans ?_)
-    rw [← ENNReal.ofReal_add (mul_nonneg hd'0 (by linarith)) (by positivity)]
-    refine ENNReal.ofReal_le_ofReal ?_
-    have h4 : R / L = 1 / L * R := by ring
-    linarith
-  · have h0 : ENNReal.ofReal 0 < lowerDensity (range t) := by
-      refine (lt_lowerDensity_iff le_rfl).2 ⟨1 / (2 * L), by positivity, 4 * L, by positivity,
-        fun R hR x ↦ ?_⟩
-      refine le_trans (ENNReal.ofReal_le_ofReal ?_) (hcount x R (by linarith)).2
-      have h1 : 4 ≤ R / L := (le_div_iff₀ hL0).2 hR
-      have h2 : 1 / (2 * L) * R = R / L / 2 := by ring
-      linarith
-    rw [ENNReal.ofReal_zero] at h0
-    exact h0.trans_le (lowerDensity_mono subset_union_right)
+    · exact (three_le_sub_of_mem_window hL4 htl htu h).trans (le_abs_self _)
 
 /-! ### Extension of data -/
+
+section Extension
+
+variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] {a : ℝ → E} {M : ℝ}
+
+open Classical in
+/-- The extension of `a` from `Λ` to the line which is affine in the bounded gaps of `Λ` and
+constant in the unbounded ones. -/
+private def gapExtension (Λ : Set ℝ) (a : ℝ → E) (x : ℝ) : E :=
+  if (Λ ∩ Iic x).Nonempty then
+    if (Λ ∩ Ici x).Nonempty then
+      a (sSup (Λ ∩ Iic x)) + ((x - sSup (Λ ∩ Iic x)) / (sInf (Λ ∩ Ici x) - sSup (Λ ∩ Iic x))) •
+        (a (sInf (Λ ∩ Ici x)) - a (sSup (Λ ∩ Iic x)))
+    else a (sSup (Λ ∩ Iic x))
+  else if (Λ ∩ Ici x).Nonempty then a (sInf (Λ ∩ Ici x)) else 0
+
+/-- The extension agrees with `a` on `Λ`. -/
+private theorem gapExtension_of_mem {x : ℝ} (hx : x ∈ Λ) : gapExtension Λ a x = a x := by
+  have h1 : sSup (Λ ∩ Iic x) = x :=
+    IsGreatest.csSup_eq ⟨⟨hx, self_mem_Iic⟩, fun z hz ↦ hz.2⟩
+  have h2 : sInf (Λ ∩ Ici x) = x :=
+    IsLeast.csInf_eq ⟨⟨hx, self_mem_Ici⟩, fun z hz ↦ hz.2⟩
+  have h3 : (Λ ∩ Iic x).Nonempty := ⟨x, hx, self_mem_Iic⟩
+  have h4 : (Λ ∩ Ici x).Nonempty := ⟨x, hx, self_mem_Ici⟩
+  simp only [gapExtension, h1, h2, h3, h4, ite_true, sub_self, zero_div, zero_smul, add_zero]
+
+/-- A part `s` of the increment of `a` across a gap `(u, v)`. -/
+private theorem norm_div_smul_sub_le (h : ∀ x ∈ Λ, ∀ y ∈ Λ, ‖a x - a y‖ ≤ M * |x - y|)
+    {s u v : ℝ} (hu : u ∈ Λ) (hv : v ∈ Λ) (huv : u < v) (hs : 0 ≤ s) :
+    ‖(s / (v - u)) • (a v - a u)‖ ≤ M * s := by
+  have h1 := h v hv u hu
+  rw [abs_of_pos (sub_pos.2 huv)] at h1
+  have h2 : 0 ≤ s / (v - u) := div_nonneg hs (sub_pos.2 huv).le
+  rw [norm_smul, Real.norm_of_nonneg h2]
+  refine (mul_le_mul_of_nonneg_left h1 h2).trans_eq ?_
+  have := (sub_pos.2 huv).ne'
+  field_simp
+
+/-- The Lipschitz estimate between a point `x` and the first point `u` of `Λ` on its right. -/
+private theorem norm_gapExtension_sub_le_of_first (hM : 0 ≤ M) (hc : IsClosed Λ)
+    (h : ∀ x ∈ Λ, ∀ y ∈ Λ, ‖a x - a y‖ ≤ M * |x - y|) {x u : ℝ} (hxu : x ≤ u) (hu : u ∈ Λ)
+    (hmin : ∀ z ∈ Λ, x ≤ z → u ≤ z) :
+    ‖gapExtension Λ a x - gapExtension Λ a u‖ ≤ M * (u - x) := by
+  rcases hxu.eq_or_lt with rfl | hlt
+  · simp
+  have h2 : sInf (Λ ∩ Ici x) = u := IsLeast.csInf_eq ⟨⟨hu, hxu⟩, fun z hz ↦ hmin z hz.1 hz.2⟩
+  have h4 : (Λ ∩ Ici x).Nonempty := ⟨u, hu, hxu⟩
+  rw [gapExtension_of_mem hu]
+  by_cases h3 : (Λ ∩ Iic x).Nonempty
+  · have hpx : sSup (Λ ∩ Iic x) ∈ Λ ∩ Iic x :=
+      (hc.inter isClosed_Iic).csSup_mem h3 ⟨x, fun z hz ↦ hz.2⟩
+    have hpx' : sSup (Λ ∩ Iic x) < x := by
+      refine lt_of_le_of_ne hpx.2 fun e ↦ ?_
+      have := hmin x (e ▸ hpx.1) le_rfl
+      linarith
+    set p := sSup (Λ ∩ Iic x) with hp
+    have hpu : p < u := hpx'.trans hlt
+    have e : gapExtension Λ a x - a u = -(((u - x) / (u - p)) • (a u - a p)) := by
+      have h5 : (u - x) / (u - p) = 1 - (x - p) / (u - p) := by
+        have := (sub_pos.2 hpu).ne'
+        field_simp
+        ring
+      simp only [gapExtension, h2, h3, h4, ite_true, ← hp]
+      rw [h5, sub_smul, one_smul]
+      abel
+    rw [e, norm_neg]
+    exact norm_div_smul_sub_le h hpx.1 hu hpu (sub_nonneg.2 hxu)
+  · have : gapExtension Λ a x = a u := by simp only [gapExtension, h2, h3, h4, ite_true, ite_false]
+    rw [this, sub_self, norm_zero]
+    exact mul_nonneg hM (sub_nonneg.2 hxu)
+
+/-- The Lipschitz estimate between a point `y` and the last point `v` of `Λ` on its left. -/
+private theorem norm_gapExtension_sub_le_of_last (hM : 0 ≤ M) (hc : IsClosed Λ)
+    (h : ∀ x ∈ Λ, ∀ y ∈ Λ, ‖a x - a y‖ ≤ M * |x - y|) {v y : ℝ} (hvy : v ≤ y) (hv : v ∈ Λ)
+    (hmax : ∀ z ∈ Λ, z ≤ y → z ≤ v) :
+    ‖gapExtension Λ a v - gapExtension Λ a y‖ ≤ M * (y - v) := by
+  rcases hvy.eq_or_lt with rfl | hlt
+  · simp
+  have h1 : sSup (Λ ∩ Iic y) = v :=
+    IsGreatest.csSup_eq ⟨⟨hv, hvy⟩, fun z hz ↦ hmax z hz.1 hz.2⟩
+  have h3 : (Λ ∩ Iic y).Nonempty := ⟨v, hv, hvy⟩
+  rw [gapExtension_of_mem hv, norm_sub_rev]
+  by_cases h4 : (Λ ∩ Ici y).Nonempty
+  · have hqy : sInf (Λ ∩ Ici y) ∈ Λ ∩ Ici y :=
+      (hc.inter isClosed_Ici).csInf_mem h4 ⟨y, fun z hz ↦ hz.2⟩
+    have hqy' : y < sInf (Λ ∩ Ici y) := by
+      refine lt_of_le_of_ne hqy.2 fun e ↦ ?_
+      have := hmax y (e ▸ hqy.1) le_rfl
+      linarith
+    have e : gapExtension Λ a y - a v = ((y - v) / (sInf (Λ ∩ Ici y) - v)) •
+        (a (sInf (Λ ∩ Ici y)) - a v) := by
+      simp only [gapExtension, h1, h3, h4, ite_true]
+      abel
+    rw [e]
+    exact norm_div_smul_sub_le h hv hqy.1 (hlt.trans hqy') (sub_nonneg.2 hvy)
+  · have : gapExtension Λ a y = a v := by
+      simp only [gapExtension, h1, h3, h4, ite_true, ite_false]
+    rw [this, sub_self, norm_zero]
+    exact mul_nonneg hM (sub_nonneg.2 hvy)
+
+/-- The Lipschitz estimate for two points of the same gap of `Λ`. -/
+private theorem norm_gapExtension_sub_le_of_disjoint (hM : 0 ≤ M) (hc : IsClosed Λ)
+    (h : ∀ x ∈ Λ, ∀ y ∈ Λ, ‖a x - a y‖ ≤ M * |x - y|) {x y : ℝ} (hxy : x ≤ y)
+    (hne : ¬ (Λ ∩ Icc x y).Nonempty) :
+    ‖gapExtension Λ a x - gapExtension Λ a y‖ ≤ M * (y - x) := by
+  have h1 : Λ ∩ Iic y = Λ ∩ Iic x := by
+    ext z
+    refine ⟨fun hz ↦ ⟨hz.1, ?_⟩, fun hz ↦ ⟨hz.1, le_trans hz.2 hxy⟩⟩
+    by_contra hzx
+    exact hne ⟨z, hz.1, (not_le.1 hzx).le, hz.2⟩
+  have h2 : Λ ∩ Ici y = Λ ∩ Ici x := by
+    ext z
+    refine ⟨fun hz ↦ ⟨hz.1, le_trans hxy hz.2⟩, fun hz ↦ ⟨hz.1, ?_⟩⟩
+    by_contra hzy
+    exact hne ⟨z, hz.1, hz.2, (not_le.1 hzy).le⟩
+  have h0 : 0 ≤ M * (y - x) := mul_nonneg hM (sub_nonneg.2 hxy)
+  by_cases h5 : (Λ ∩ Iic x).Nonempty
+  · by_cases h6 : (Λ ∩ Ici x).Nonempty
+    · have hpx : sSup (Λ ∩ Iic x) ∈ Λ ∩ Iic x :=
+        (hc.inter isClosed_Iic).csSup_mem h5 ⟨x, fun z hz ↦ hz.2⟩
+      have hqx : sInf (Λ ∩ Ici x) ∈ Λ ∩ Ici x :=
+        (hc.inter isClosed_Ici).csInf_mem h6 ⟨x, fun z hz ↦ hz.2⟩
+      have hpq : sSup (Λ ∩ Iic x) < sInf (Λ ∩ Ici x) := by
+        refine lt_of_le_of_ne (le_trans hpx.2 hqx.2) fun e ↦ hne ⟨_, hpx.1, ?_, ?_⟩
+        · exact e ▸ hqx.2
+        · exact le_trans hpx.2 hxy
+      have e : gapExtension Λ a y - gapExtension Λ a x =
+          ((y - x) / (sInf (Λ ∩ Ici x) - sSup (Λ ∩ Iic x))) •
+            (a (sInf (Λ ∩ Ici x)) - a (sSup (Λ ∩ Iic x))) := by
+        simp only [gapExtension, h1, h2, h5, h6, ite_true]
+        rw [add_sub_add_left_eq_sub, ← sub_smul, ← sub_div, sub_sub_sub_cancel_right]
+      rw [norm_sub_rev, e]
+      exact norm_div_smul_sub_le h hpx.1 hqx.1 hpq (sub_nonneg.2 hxy)
+    · have : gapExtension Λ a y = gapExtension Λ a x := by
+        simp only [gapExtension, h1, h2, h5, h6, ite_true, ite_false]
+      rwa [this, sub_self, norm_zero]
+  · have : gapExtension Λ a y = gapExtension Λ a x := by
+      simp only [gapExtension, h1, h5, ite_false]
+      rw [h2]
+    rwa [this, sub_self, norm_zero]
+
+/-- The extension has the Lipschitz constant of `a`. -/
+private theorem norm_gapExtension_sub_le (hM : 0 ≤ M) (hc : IsClosed Λ)
+    (h : ∀ x ∈ Λ, ∀ y ∈ Λ, ‖a x - a y‖ ≤ M * |x - y|) {x y : ℝ} (hxy : x ≤ y) :
+    ‖gapExtension Λ a x - gapExtension Λ a y‖ ≤ M * (y - x) := by
+  by_cases hne : (Λ ∩ Icc x y).Nonempty
+  swap
+  · exact norm_gapExtension_sub_le_of_disjoint hM hc h hxy hne
+  have hcpt : IsCompact (Λ ∩ Icc x y) := isCompact_Icc.inter_left hc
+  obtain ⟨u, hu⟩ := hcpt.exists_isLeast hne
+  obtain ⟨v, hv⟩ := hcpt.exists_isGreatest hne
+  have huv : u ≤ v := hu.2 hv.1
+  have h1 := norm_gapExtension_sub_le_of_first hM hc h hu.1.2.1 hu.1.1 fun z hz hxz ↦ by
+    rcases le_or_gt z y with h | h
+    · exact hu.2 ⟨hz, hxz, h⟩
+    · exact hu.1.2.2.trans h.le
+  have h2 := norm_gapExtension_sub_le_of_last hM hc h hv.1.2.2 hv.1.1 fun z hz hzy ↦ by
+    rcases le_or_gt x z with h | h
+    · exact hv.2 ⟨hz, h, hzy⟩
+    · exact h.le.trans hv.1.2.1
+  have h3 : ‖gapExtension Λ a u - gapExtension Λ a v‖ ≤ M * (v - u) := by
+    rw [gapExtension_of_mem hu.1.1, gapExtension_of_mem hv.1.1]
+    refine (h u hu.1.1 v hv.1.1).trans_eq ?_
+    rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.2 huv)]
+  have h4 := norm_sub_le_norm_sub_add_norm_sub (gapExtension Λ a x) (gapExtension Λ a u)
+    (gapExtension Λ a y)
+  have h5 := norm_sub_le_norm_sub_add_norm_sub (gapExtension Λ a u) (gapExtension Λ a v)
+    (gapExtension Λ a y)
+  linarith
+
+end Extension
 
 /-- A Lipschitz function on a closed subset of the line extends to the line with the same constant
 (also for complex values: it is affine in the gaps). -/
 theorem exists_lipschitz_extension {a : ℝ → ℂ} {M : ℝ} (hM : 0 ≤ M) (hc : IsClosed Λ)
     (h : ∀ x ∈ Λ, ∀ y ∈ Λ, ‖a x - a y‖ ≤ M * |x - y|) :
     ∃ b : ℝ → ℂ, (∀ x ∈ Λ, b x = a x) ∧ ∀ x y : ℝ, ‖b x - b y‖ ≤ M * |x - y| := by
-  classical
-  set p : ℝ → ℝ := fun x ↦ sSup (Λ ∩ Iic x) with hp
-  set q : ℝ → ℝ := fun x ↦ sInf (Λ ∩ Ici x) with hq
-  set b : ℝ → ℂ := fun x ↦
-    if (Λ ∩ Iic x).Nonempty then
-      if (Λ ∩ Ici x).Nonempty then
-        a (p x) + (((x - p x) / (q x - p x) : ℝ) : ℂ) * (a (q x) - a (p x))
-      else a (p x)
-    else if (Λ ∩ Ici x).Nonempty then a (q x) else 0 with hb
-  have hbΛ : ∀ x ∈ Λ, b x = a x := by
-    intro x hx
-    have h1 : p x = x := IsGreatest.csSup_eq ⟨⟨hx, self_mem_Iic⟩, fun z hz ↦ hz.2⟩
-    have h2 : q x = x := IsLeast.csInf_eq ⟨⟨hx, self_mem_Ici⟩, fun z hz ↦ hz.2⟩
-    have h3 : (Λ ∩ Iic x).Nonempty := ⟨x, hx, self_mem_Iic⟩
-    have h4 : (Λ ∩ Ici x).Nonempty := ⟨x, hx, self_mem_Ici⟩
-    simp only [hb, h1, h2, h3, h4, ite_true, sub_self, zero_div, Complex.ofReal_zero, zero_mul,
-      add_zero]
-  -- the increment of the affine function in a gap
-  have haff : ∀ s u v : ℝ, u ∈ Λ → v ∈ Λ → u < v → 0 ≤ s →
-      ‖((s / (v - u) : ℝ) : ℂ) * (a v - a u)‖ ≤ M * s := by
-    intro s u v hu hv huv hs
-    have h1 := h v hv u hu
-    rw [abs_of_pos (sub_pos.2 huv)] at h1
-    have h2 : 0 ≤ s / (v - u) := div_nonneg hs (sub_pos.2 huv).le
-    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg h2]
-    refine (mul_le_mul_of_nonneg_left h1 h2).trans_eq ?_
-    have := (sub_pos.2 huv).ne'
-    field_simp
-  have hleft : ∀ x u : ℝ, x ≤ u → u ∈ Λ → (∀ z ∈ Λ, x ≤ z → u ≤ z) →
-      ‖b x - b u‖ ≤ M * (u - x) := by
-    intro x u hxu hu hmin
-    rcases hxu.eq_or_lt with rfl | hlt
-    · simp
-    have h2 : q x = u := IsLeast.csInf_eq ⟨⟨hu, hxu⟩, fun z hz ↦ hmin z hz.1 hz.2⟩
-    have h4 : (Λ ∩ Ici x).Nonempty := ⟨u, hu, hxu⟩
-    rw [hbΛ u hu]
-    by_cases h3 : (Λ ∩ Iic x).Nonempty
-    · have hpx : p x ∈ Λ ∩ Iic x :=
-        (hc.inter isClosed_Iic).csSup_mem h3 ⟨x, fun z hz ↦ hz.2⟩
-      have hpx' : p x < x := by
-        refine lt_of_le_of_ne hpx.2 fun e ↦ ?_
-        have := hmin x (e ▸ hpx.1) le_rfl
-        linarith
-      have hpu : p x < u := hpx'.trans hlt
-      have e : b x - a u = -((((u - x) / (u - p x) : ℝ) : ℂ) * (a u - a (p x))) := by
-        have h5 : ((u - x) / (u - p x) : ℝ) = 1 - (x - p x) / (u - p x) := by
-          have := (sub_pos.2 hpu).ne'
-          field_simp
-          ring
-        simp only [hb, h2, h3, h4, ite_true]
-        rw [h5]
-        push_cast
-        ring
-      rw [e, norm_neg]
-      exact haff _ _ _ hpx.1 hu hpu (sub_nonneg.2 hxu)
-    · have : b x = a u := by simp only [hb, h2, h3, h4, ite_true, ite_false]
-      rw [this, sub_self, norm_zero]
-      exact mul_nonneg hM (sub_nonneg.2 hxu)
-  have hright : ∀ v y : ℝ, v ≤ y → v ∈ Λ → (∀ z ∈ Λ, z ≤ y → z ≤ v) →
-      ‖b v - b y‖ ≤ M * (y - v) := by
-    intro v y hvy hv hmax
-    rcases hvy.eq_or_lt with rfl | hlt
-    · simp
-    have h1 : p y = v := IsGreatest.csSup_eq ⟨⟨hv, hvy⟩, fun z hz ↦ hmax z hz.1 hz.2⟩
-    have h3 : (Λ ∩ Iic y).Nonempty := ⟨v, hv, hvy⟩
-    rw [hbΛ v hv, norm_sub_rev]
-    by_cases h4 : (Λ ∩ Ici y).Nonempty
-    · have hqy : q y ∈ Λ ∩ Ici y :=
-        (hc.inter isClosed_Ici).csInf_mem h4 ⟨y, fun z hz ↦ hz.2⟩
-      have hqy' : y < q y := by
-        refine lt_of_le_of_ne hqy.2 fun e ↦ ?_
-        have := hmax y (e ▸ hqy.1) le_rfl
-        linarith
-      have e : b y - a v = (((y - v) / (q y - v) : ℝ) : ℂ) * (a (q y) - a v) := by
-        simp only [hb, h1, h3, h4, ite_true]
-        ring
-      rw [e]
-      exact haff _ _ _ hv hqy.1 (hlt.trans hqy') (sub_nonneg.2 hvy)
-    · have : b y = a v := by simp only [hb, h1, h3, h4, ite_true, ite_false]
-      rw [this, sub_self, norm_zero]
-      exact mul_nonneg hM (sub_nonneg.2 hvy)
-  have main : ∀ x y : ℝ, x ≤ y → ‖b x - b y‖ ≤ M * (y - x) := by
-    intro x y hxy
-    by_cases hne : (Λ ∩ Icc x y).Nonempty
-    · have hcpt : IsCompact (Λ ∩ Icc x y) := isCompact_Icc.inter_left hc
-      obtain ⟨u, hu⟩ := hcpt.exists_isLeast hne
-      obtain ⟨v, hv⟩ := hcpt.exists_isGreatest hne
-      have huv : u ≤ v := hu.2 hv.1
-      have h1 := hleft x u hu.1.2.1 hu.1.1 fun z hz hxz ↦ by
-        rcases le_or_gt z y with h | h
-        · exact hu.2 ⟨hz, hxz, h⟩
-        · exact hu.1.2.2.trans h.le
-      have h2 := hright v y hv.1.2.2 hv.1.1 fun z hz hzy ↦ by
-        rcases le_or_gt x z with h | h
-        · exact hv.2 ⟨hz, h, hzy⟩
-        · exact h.le.trans hv.1.2.1
-      have h3 : ‖b u - b v‖ ≤ M * (v - u) := by
-        rw [hbΛ u hu.1.1, hbΛ v hv.1.1]
-        refine (h u hu.1.1 v hv.1.1).trans_eq ?_
-        rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.2 huv)]
-      have h4 := norm_sub_le_norm_sub_add_norm_sub (b x) (b u) (b y)
-      have h5 := norm_sub_le_norm_sub_add_norm_sub (b u) (b v) (b y)
-      linarith
-    · have h1 : Λ ∩ Iic y = Λ ∩ Iic x := by
-        ext z
-        refine ⟨fun hz ↦ ⟨hz.1, ?_⟩, fun hz ↦ ⟨hz.1, le_trans hz.2 hxy⟩⟩
-        by_contra hzx
-        exact hne ⟨z, hz.1, (not_le.1 hzx).le, hz.2⟩
-      have h2 : Λ ∩ Ici y = Λ ∩ Ici x := by
-        ext z
-        refine ⟨fun hz ↦ ⟨hz.1, le_trans hxy hz.2⟩, fun hz ↦ ⟨hz.1, ?_⟩⟩
-        by_contra hzy
-        exact hne ⟨z, hz.1, hz.2, (not_le.1 hzy).le⟩
-      have h3 : p y = p x := by simp only [hp, h1]
-      have h4 : q y = q x := by simp only [hq, h2]
-      have h0 : 0 ≤ M * (y - x) := mul_nonneg hM (sub_nonneg.2 hxy)
-      by_cases h5 : (Λ ∩ Iic x).Nonempty
-      · by_cases h6 : (Λ ∩ Ici x).Nonempty
-        · have hpx : p x ∈ Λ ∩ Iic x :=
-            (hc.inter isClosed_Iic).csSup_mem h5 ⟨x, fun z hz ↦ hz.2⟩
-          have hqx : q x ∈ Λ ∩ Ici x :=
-            (hc.inter isClosed_Ici).csInf_mem h6 ⟨x, fun z hz ↦ hz.2⟩
-          have hpq : p x < q x := by
-            refine lt_of_le_of_ne (le_trans hpx.2 hqx.2) fun e ↦ hne ⟨p x, hpx.1, ?_, ?_⟩
-            · exact e ▸ hqx.2
-            · exact le_trans hpx.2 hxy
-          have e : b y - b x = (((y - x) / (q x - p x) : ℝ) : ℂ) * (a (q x) - a (p x)) := by
-            simp only [hb, h1, h2, h3, h4, h5, h6, ite_true]
-            push_cast
-            ring
-          rw [norm_sub_rev, e]
-          exact haff _ _ _ hpx.1 hqx.1 hpq (sub_nonneg.2 hxy)
-        · have : b y = b x := by simp only [hb, h1, h2, h3, h5, h6, ite_true, ite_false]
-          rwa [this, sub_self, norm_zero]
-      · have : b y = b x := by simp only [hb, h1, h2, h4, h5, ite_false]
-        rwa [this, sub_self, norm_zero]
-  refine ⟨b, hbΛ, fun x y ↦ ?_⟩
+  refine ⟨gapExtension Λ a, fun x hx ↦ gapExtension_of_mem hx, fun x y ↦ ?_⟩
   rcases le_total x y with hxy | hxy
   · rw [abs_sub_comm, abs_of_nonneg (sub_nonneg.2 hxy)]
-    exact main x y hxy
+    exact norm_gapExtension_sub_le hM hc h hxy
   · rw [norm_sub_rev, abs_of_nonneg (sub_nonneg.2 hxy)]
-    exact main y x hxy
+    exact norm_gapExtension_sub_le hM hc h hxy
 
 end BandLip
