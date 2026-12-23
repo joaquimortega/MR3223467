@@ -35,7 +35,7 @@ structure IsCellZeros (τ L ρ : ℝ) {N : ℕ} (w : ℤ → Fin N → ℂ) : Pr
   near : ∀ j k, ‖w j k - cellCentre L j‖ ≤ ρ
 
 /-- There are `M ≥ 2` numbers of modulus between one and two and with sum zero. -/
-theorem exists_imag_parts : ∀ M : ℕ, 2 ≤ M →
+private theorem exists_imag_parts : ∀ M : ℕ, 2 ≤ M →
     ∃ e : Fin M → ℝ, ∑ k, e k = 0 ∧ ∀ k, 1 ≤ |e k| ∧ |e k| ≤ 2
   | 0, h => by omega
   | 1, h => by omega
@@ -53,7 +53,7 @@ theorem exists_imag_parts : ∀ M : ℕ, 2 ≤ M →
         · simpa using hb i'
 
 /-- The zeros of one cell. -/
-theorem exists_cell {N : ℕ} {L : ℝ} (hL : 0 < L) (j : ℤ) (F : Finset ℝ)
+private theorem exists_cell {N : ℕ} {L : ℝ} (hL : 0 < L) (j : ℤ) (F : Finset ℝ)
     (hF : ∀ x ∈ F, x ∈ Ico (j * L) ((j + 1) * L)) (hcard : F.card + 2 ≤ N) :
     ∃ (w : Fin N → ℂ) (a : ℝ), ∑ k, w k = N * (cellCentre L j : ℂ) ∧
       |a - cellCentre L j| ≤ N * L ∧
@@ -131,7 +131,7 @@ theorem exists_cell {N : ℕ} {L : ℝ} (hL : 0 < L) (j : ℤ) (F : Finset ℝ)
 
 /-- A separated sequence of upper density less than `τ / π` has at most `N - 2` points in each cell
 of length `Nπ/τ`, if `N` is large. -/
-theorem exists_length {τ : ℝ} {Λ : Set ℝ} (hτ : 0 < τ) (hΛ : IsSeparated Λ)
+private theorem exists_length {τ : ℝ} {Λ : Set ℝ} (hτ : 0 < τ) (hΛ : IsSeparated Λ)
     (hD : upperDensity Λ < ENNReal.ofReal (τ / Real.pi)) :
     ∃ N : ℕ, 2 ≤ N ∧ ∀ j : ℤ, ∃ F : Finset ℝ,
       (F : Set ℝ) = Λ ∩ Ico (j * (N * Real.pi / τ)) ((j + 1) * (N * Real.pi / τ)) ∧

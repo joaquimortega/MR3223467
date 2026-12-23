@@ -25,3 +25,14 @@ Dependencies: M01–M06.
 
 **Degenerate cases.** `InterpWith τ Λ K` implies `0 ≤ K` (`InterpWith.nonneg`), so negative constants do not matter when `Γ = ∅` (step 2; `ι` is not empty because it has an ultrafilter) and in step 6. In step 8 take `K' = max 0 (K + (1+K)D/κ)`.
 Compiled proofs of the choice of two different neighbours (M04.4) and of M02.1 are in `scratch/rvA_2.lean` of the main folder.
+
+## Implementation notes
+
+* `InterpWith.ultraLimit` needs no separation: the limit set is always closed (`isClosed_ultraLimit`).
+* `exists_forall_le_norm` (Claim 9) is stated uniformly in the sequence, which is what the proof of the dual functions
+  needs. The paper divides by two linear factors; three are used here (N-11), so that the decay `C / (1 + x²)` gives the
+  estimate for points of `L n` far from the origin.
+* `exists_dual_functions`: the bound of `f_λ` comes from Bernstein's inequality applied to the successive quotients
+  (`exists_quotient_three`), without the maximum principle.
+* `IsInterpolating.of_mem_weakLimits` (Claim 8) keeps the hypothesis `IsSeparated Λ` of the paper, which the proof does
+  not use.

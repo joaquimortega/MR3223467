@@ -16,3 +16,12 @@ Dependencies: M02; AnalysisToolkit `Complex.LogModulus` (`IsWeakLogModulus.exist
 5. The toolkit gives `S` entire with `|S| = e^v` off the zeros and zeros of order `n`. The upper bound extends to the zeros (`S = 0` there).
 
 If it is easier, `exists_isMultiplier` can first be proved with `τ = π` and scaled (`z ↦ S(τz/π)`; then `Im` of the additional zeros is scaled, so choose them after the scaling): not recommended, `τ` is harmless in the proof.
+
+## Implementation notes
+
+* The construction is the one above, with no change of the statement `exists_isMultiplier`.
+* The cells and zeros are in `Multiplier/Zeros.lean`, the potentials in `Multiplier/Potential.lean`, the Laplacian of
+  `|Im z|` in `Multiplier/Laplacian.lean`.
+* Step 4 is split into `locallyIntegrable_logModulus`, `continuousAt_logModulus`, `integral_logModulus_mul_laplacian`
+  (with `integral_tailPot_mul_laplacian` and `sum_integral_cell_eq`) and `finsum_zeroMult_mul_eq`.
+* The bounds of `S` away from the zeros and on `ℝ` are `exists_sub_le_logModulus` and `exists_log_sub_le_logModulus`.

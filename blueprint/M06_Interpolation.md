@@ -17,3 +17,11 @@ Dependencies: M01, M02.
    * the rest: `a₁(φx) = (a(φx) - c(x)) + (F(x) - F(φx))` has modulus at most `εM + 3KMε`, and `|φx - φy| ≥ η/2`: the divided difference is at most `(4/η) ε M (1 + 3K)`.
    So `a₁` has constant `qM`, `q = ε max(3τK, 4(1+3K)/η) < 1` for small `ε`; apply 3. (The paper enumerates and separates the cases `λ_{k+1} - λ_k < 1/10π`; its bound `‖F_p‖/5` in the first case is not enough when `K₀ ≥ 5`: N-07.)
 7. **Claim 10.** `Γ` interpolating, so locally finite (4) and closed; a subset `Λ ⊆ Γ` is closed as well. Extend `a` from `Λ` to `ℝ` with the same constant (M02.6), solve on `Γ`. The constants: 2.
+
+## Implementation notes
+
+* `IsInterpolating.exists_interpWith`: the closed graph theorem of the paper is replaced by the Baire category argument
+  of step 1 (`exists_nhds_hasSol`, then `exists_forall_hasSol`).
+* Claim 6 (N-07): the bound of the paper for close pairs is not enough when `K₀ ≥ 5`; here the shift `ε` is taken small
+  in terms of `τ`, `η` and the constant, and the approximate solution is iterated (`interpWith_of_approx`). The data on
+  `Λ` are built in `exists_shiftData`; the close pairs are treated in `norm_error_le_of_close`.

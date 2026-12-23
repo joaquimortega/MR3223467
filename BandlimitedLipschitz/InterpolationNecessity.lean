@@ -32,6 +32,16 @@ def SepWith (Λ : Set ℝ) (δ : ℝ) : Prop :=
 def ultraLimit {ι : Type*} (𝒰 : Ultrafilter ι) (L : ι → Set ℝ) : Set ℝ :=
   {x | ∀ ε : ℝ, 0 < ε → ∀ᶠ i in (𝒰 : Filter ι), ∃ y ∈ L i, |y - x| < ε}
 
+/-- The limit of a family of sets along an ultrafilter is closed. -/
+theorem isClosed_ultraLimit {ι : Type*} (𝒰 : Ultrafilter ι) (L : ι → Set ℝ) :
+    IsClosed (ultraLimit 𝒰 L) := by
+  refine isClosed_of_closure_subset fun z hz ε hε ↦ ?_
+  obtain ⟨x, hx, hzx⟩ := Metric.mem_closure_iff.1 hz (ε / 2) (half_pos hε)
+  rw [Real.dist_eq, abs_sub_comm] at hzx
+  filter_upwards [hx (ε / 2) (half_pos hε)] with i ⟨y, hy, hyx⟩
+  exact ⟨y, hy, by linarith [abs_sub_le y x z]⟩
+
+/-- A limit of `δ`-separated sets is `δ`-separated. -/
 protected theorem SepWith.ultraLimit {ι : Type*} {𝒰 : Ultrafilter ι} {L : ι → Set ℝ}
     (h : ∀ i, SepWith (L i) δ) : SepWith (ultraLimit 𝒰 L) δ := by
   intro x hx y hy hne
@@ -72,21 +82,11 @@ private theorem norm_deriv_le_toReal_lipNorm {H : ℂ → ℂ} (hH : MemLip τ H
 /-- **Claim 8**, for limits of sequences along an ultrafilter and for a family of sequences: the
 form that the proof of Claim 9 needs. -/
 protected theorem InterpWith.ultraLimit {ι : Type*} {𝒰 : Ultrafilter ι} {L : ι → Set ℝ} (hτ : 0 ≤ τ)
-    (hδ : 0 < δ) (hs : ∀ i, SepWith (L i) δ) (h : ∀ i, InterpWith τ (L i) K) :
-    InterpWith τ (ultraLimit 𝒰 L) K := by
+    (h : ∀ i, InterpWith τ (L i) K) : InterpWith τ (ultraLimit 𝒰 L) K := by
   intro a M hM ha
   have hne : Nonempty ι := 𝒰.neBot.nonempty_of_mem univ_mem |>.to_type
   have hK : 0 ≤ K := (h (Classical.arbitrary ι)).nonneg
-  have hcl : IsClosed (BandLip.ultraLimit 𝒰 L) := by
-    have hsep : IsSeparated (BandLip.ultraLimit 𝒰 L) := ⟨δ, hδ, SepWith.ultraLimit hs⟩
-    refine isClosed_of_closure_subset fun z hz ↦ ?_
-    have hz' : z ∈ closure (BandLip.ultraLimit 𝒰 L ∩ Icc (z - 1) (z + 1)) := by
-      rw [inter_comm]
-      refine closure_mono (inter_subset_inter_left _ Ioo_subset_Icc_self)
-        (isOpen_Ioo.inter_closure (t := BandLip.ultraLimit 𝒰 L) ⟨?_, hz⟩)
-      exact ⟨sub_one_lt z, lt_add_one z⟩
-    rw [(hsep.finite_inter_Icc _ _).isClosed.closure_eq] at hz'
-    exact hz'.1
+  have hcl : IsClosed (BandLip.ultraLimit 𝒰 L) := isClosed_ultraLimit 𝒰 L
   rcases (BandLip.ultraLimit 𝒰 L).eq_empty_or_nonempty with he | ⟨γ₀, hγ₀⟩
   · exact ⟨fun _ ↦ 0, memLip_const hτ 0, by simp [he], fun x ↦ by simpa using mul_nonneg hK hM⟩
   obtain ⟨b, hba, hb⟩ := exists_lipschitz_extension hM hcl ha
@@ -129,6 +129,7 @@ protected theorem InterpWith.ultraLimit {ι : Type*} {𝒰 : Ultrafilter ι} {L 
   have := ge_of_tendsto h0 (eventually_mem_nhdsWithin.mono fun ε hε ↦ key ε hε)
   rwa [norm_le_zero_iff, sub_eq_zero] at this
 
+/-- Translates of a separated set are separated with the same constant. -/
 private theorem sepWith_translate (h : SepWith Λ δ) (t : ℝ) :
     SepWith ((fun x ↦ x + t) '' Λ) δ := by
   rintro _ ⟨x, hx, rfl⟩ _ ⟨y, hy, rfl⟩ hne
@@ -141,6 +142,7 @@ private theorem memLip_translate {F : ℂ → ℂ} (hF : MemLip τ F) (t : ℝ) 
   refine ⟨?_, fun z ↦ deriv_comp_add_const _ _ _⟩
   simpa using hF.comp_affine one_pos t
 
+/-- Translates of a sequence have the same interpolation constant. -/
 private theorem interpWith_translate (h : InterpWith τ Λ K) (t : ℝ) :
     InterpWith τ ((fun x ↦ x + t) '' Λ) K := by
   intro a M hM ha
@@ -164,7 +166,6 @@ theorem IsInterpolating.of_mem_weakLimits (hτ : 0 < τ) (h : IsInterpolating τ
     (hΛ : IsSeparated Λ) {Γ : Set ℝ} (hΓ : Γ ∈ weakLimits Λ) :
     IsInterpolating τ Γ ∧ interpConst τ Γ ≤ interpConst τ Λ := by
   obtain ⟨x, hx⟩ := hΓ
-  obtain ⟨δ, hδ, hs⟩ := hΛ
   have htop : interpConst τ Λ ≠ ∞ := (isInterpolating_iff_interpConst_ne_top hτ.le).mp h
   set K : ℝ := (interpConst τ Λ).toReal
   have hK : 0 ≤ K := ENNReal.toReal_nonneg
@@ -174,8 +175,7 @@ theorem IsInterpolating.of_mem_weakLimits (hτ : 0 < τ) (h : IsInterpolating τ
   set 𝒰 : Ultrafilter ℕ := Ultrafilter.of atTop
   have h𝒰 : (𝒰 : Filter ℕ) ≤ atTop := Ultrafilter.of_le _
   have hU : InterpWith τ (BandLip.ultraLimit 𝒰 L) K :=
-    InterpWith.ultraLimit hτ.le hδ (fun k ↦ sepWith_translate hs (x k))
-      fun k ↦ interpWith_translate hΛ (x k)
+    InterpWith.ultraLimit hτ.le fun k ↦ interpWith_translate hΛ (x k)
   have hsub : Γ ⊆ BandLip.ultraLimit 𝒰 L := by
     intro γ hγ ε hε
     set N : ℝ := |γ| + 1
@@ -203,78 +203,80 @@ theorem IsInterpolating.of_mem_weakLimits (hτ : 0 < τ) (h : IsInterpolating τ
   exact ⟨hm.1, hm.2.trans (((interpConst_le_ofReal_iff hτ.le hK).mpr hU).trans
     (ENNReal.ofReal_toReal htop).le)⟩
 
-/-- First part of the proof of Claim 9: `ρ_Λ(ξ) > 0` for `ξ ∉ Λ`. -/
-theorem IsInterpolating.exists_ne_zero (hτ : 0 < τ) (h : IsInterpolating τ Λ)
-    (hΛ : IsSeparated Λ) {ξ : ℝ} (hξ : ξ ∉ Λ) :
-    ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x ∈ Λ, F x = 0) ∧ F ξ ≠ 0 := by
-  -- first a function that vanishes on `Λ` and is not identically zero
-  have h1 : ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x ∈ Λ, F x = 0) ∧ F ≠ 0 := by
-    by_contra hc
-    push Not at hc
-    have hne : Λ.Nonempty := by
-      rw [← ne_empty_iff_nonempty]
-      intro he
-      exact one_ne_zero (congrFun (hc (fun _ ↦ 1) (memLip_const hτ.le 1) (by simp [he])) 0)
-    obtain ⟨K, hK, hi⟩ := h.exists_interpWith hτ.le
-    have hsamp : SampWith τ Λ K := by
-      intro F hF M hM hl x
-      obtain ⟨G, hG, hGa, hGd⟩ := hi _ M hM hl
-      have hsub : MemLip τ (fun z ↦ F z + (-1) * G z) := hF.add (hG.const_mul _)
-      have h0 := hc _ hsub fun x hx ↦ by simp [hGa x hx]
-      have e : F = G := by
-        funext z
-        have := congrFun h0 z
-        simp only [Pi.zero_apply] at this
-        linear_combination this
-      rw [e]
-      exact hGd x
-    have hD := (isSampling_iff_exists_sampWith.mpr ⟨K, hK, hsamp⟩).lt_lowerDensity_of_isSeparated
-      hτ hΛ
-    obtain ⟨l₁, hl₁⟩ := hne
-    set Λ' : Set ℝ := Λ \ {l₁} with hΛ'
-    have hD' : ENNReal.ofReal (τ / Real.pi) < lowerDensity Λ' := by
-      rwa [hΛ', lowerDensity_diff_finite (finite_singleton _)]
-    obtain ⟨δ, hδ, hs⟩ := hΛ
-    have h2 : ∀ x : ℝ, (Λ' ∩ Ioo x (x + δ)).encard ≤ 2 := by
-      intro x
-      refine le_trans (encard_le_one_iff.mpr fun a b ha hb ↦ ?_) one_le_two
-      by_contra hab
-      have h3 := hs a ha.1.1 b hb.1.1 hab
-      have h4 : |a - b| < δ :=
-        abs_lt.mpr ⟨by linarith [ha.2.1, hb.2.2], by linarith [ha.2.2, hb.2.1]⟩
-      linarith
-    obtain ⟨K', -, hs'⟩ := isSampling_iff_exists_sampWith.mp
-      (isSampling_of_lt_lowerDensity hτ hδ h2 hD')
-    set a : ℝ → ℂ := fun x ↦ if x = l₁ then 1 else 0
-    have hal : LipOn Λ a (1 / δ) := by
-      intro x hx y hy
-      by_cases hxy : x = y
-      · simp [hxy]
-      have h3 : 1 ≤ 1 / δ * |x - y| := by
-        rw [one_div_mul_eq_div, one_le_div hδ]
-        exact hs x hx y hy hxy
-      refine le_trans ?_ h3
-      simp only [a]
-      split_ifs <;> simp
-    obtain ⟨F, hF, hFa, -⟩ := hi a _ (by positivity) hal
-    have hF0 : ∀ x ∈ Λ', F x = 0 := fun x hx ↦ by
-      rw [hFa x hx.1]
-      exact ite_eq_right hx.2
-    have hFd : ∀ x : ℝ, ‖deriv F x‖ ≤ 0 := by
-      intro x
-      have := hs' F hF 0 le_rfl (fun u hu v hv ↦ by simp [hF0 u hu, hF0 v hv]) x
-      simpa using this
-    have hderiv : ∀ z, deriv F z = 0 := fun z ↦ by
-      simpa using hF.norm_deriv_le hFd z
-    obtain ⟨y, hy⟩ : Λ'.Nonempty := by
-      obtain ⟨G, -, hG⟩ := exists_nonempty_inter_Ioo_of_lowerDensity_pos
-        (lt_of_le_of_lt bot_le hD')
-      exact (hG 0).mono inter_subset_left
-    have h5 : F y = F l₁ := is_const_of_deriv_eq_zero hF.1 hderiv _ _
-    rw [hF0 y hy, hFa l₁ hl₁] at h5
-    simp [a] at h5
-  -- then divide by the zero at `ξ`
-  obtain ⟨F, hF, hFΛ, hF0⟩ := h1
+/-- A separated interpolating sequence is a set of zeros of a non-zero function of `B¹_τ`:
+otherwise it would be sampling, even after removing one point. -/
+private lemma exists_eqOn_zero_ne_zero (hτ : 0 < τ) (h : IsInterpolating τ Λ)
+    (hΛ : IsSeparated Λ) : ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x ∈ Λ, F x = 0) ∧ F ≠ 0 := by
+  by_contra hc
+  push Not at hc
+  have hne : Λ.Nonempty := by
+    rw [← ne_empty_iff_nonempty]
+    intro he
+    exact one_ne_zero (congrFun (hc (fun _ ↦ 1) (memLip_const hτ.le 1) (by simp [he])) 0)
+  obtain ⟨K, hK, hi⟩ := h.exists_interpWith hτ.le
+  have hsamp : SampWith τ Λ K := by
+    intro F hF M hM hl x
+    obtain ⟨G, hG, hGa, hGd⟩ := hi _ M hM hl
+    have hsub : MemLip τ (fun z ↦ F z + (-1) * G z) := hF.add (hG.const_mul _)
+    have h0 := hc _ hsub fun x hx ↦ by simp [hGa x hx]
+    have e : F = G := by
+      funext z
+      have := congrFun h0 z
+      simp only [Pi.zero_apply] at this
+      linear_combination this
+    rw [e]
+    exact hGd x
+  have hD := (isSampling_iff_exists_sampWith.mpr ⟨K, hK, hsamp⟩).lt_lowerDensity_of_isSeparated
+    hτ hΛ
+  obtain ⟨l₁, hl₁⟩ := hne
+  set Λ' : Set ℝ := Λ \ {l₁} with hΛ'
+  have hD' : ENNReal.ofReal (τ / Real.pi) < lowerDensity Λ' := by
+    rwa [hΛ', lowerDensity_diff_finite (finite_singleton _)]
+  obtain ⟨δ, hδ, hs⟩ := hΛ
+  have h2 : ∀ x : ℝ, (Λ' ∩ Ioo x (x + δ)).encard ≤ 2 := by
+    intro x
+    refine le_trans (encard_le_one_iff.mpr fun a b ha hb ↦ ?_) one_le_two
+    by_contra hab
+    have h3 := hs a ha.1.1 b hb.1.1 hab
+    have h4 : |a - b| < δ :=
+      abs_lt.mpr ⟨by linarith [ha.2.1, hb.2.2], by linarith [ha.2.2, hb.2.1]⟩
+    linarith
+  obtain ⟨K', -, hs'⟩ := isSampling_iff_exists_sampWith.mp
+    (isSampling_of_lt_lowerDensity hτ hδ h2 hD')
+  set a : ℝ → ℂ := fun x ↦ if x = l₁ then 1 else 0
+  have hal : LipOn Λ a (1 / δ) := by
+    intro x hx y hy
+    by_cases hxy : x = y
+    · simp [hxy]
+    have h3 : 1 ≤ 1 / δ * |x - y| := by
+      rw [one_div_mul_eq_div, one_le_div hδ]
+      exact hs x hx y hy hxy
+    refine le_trans ?_ h3
+    simp only [a]
+    split_ifs <;> simp
+  obtain ⟨F, hF, hFa, -⟩ := hi a _ (by positivity) hal
+  have hF0 : ∀ x ∈ Λ', F x = 0 := fun x hx ↦ by
+    rw [hFa x hx.1]
+    exact ite_eq_right hx.2
+  have hFd : ∀ x : ℝ, ‖deriv F x‖ ≤ 0 := by
+    intro x
+    have := hs' F hF 0 le_rfl (fun u hu v hv ↦ by simp [hF0 u hu, hF0 v hv]) x
+    simpa using this
+  have hderiv : ∀ z, deriv F z = 0 := fun z ↦ by
+    simpa using hF.norm_deriv_le hFd z
+  obtain ⟨y, hy⟩ : Λ'.Nonempty := by
+    obtain ⟨G, -, hG⟩ := exists_nonempty_inter_Ioo_of_lowerDensity_pos
+      (lt_of_le_of_lt bot_le hD')
+    exact (hG 0).mono inter_subset_left
+  have h5 : F y = F l₁ := is_const_of_deriv_eq_zero hF.1 hderiv _ _
+  rw [hF0 y hy, hFa l₁ hl₁] at h5
+  simp [a] at h5
+
+/-- A non-zero function of `B¹_τ` that vanishes on `Λ` can be divided by its zero at `ξ ∉ Λ`,
+as many times as its order. -/
+private lemma exists_eqOn_zero_apply_ne_zero (hτ : 0 ≤ τ) {ξ : ℝ} (hξ : ξ ∉ Λ) {F : ℂ → ℂ}
+    (hF : MemLip τ F) (hFΛ : ∀ x ∈ Λ, F x = 0) (hF0 : F ≠ 0) :
+    ∃ G : ℂ → ℂ, MemLip τ G ∧ (∀ x ∈ Λ, G x = 0) ∧ G ξ ≠ 0 := by
   have key : ∀ (n : ℕ) (F g : ℂ → ℂ), MemLip τ F → (∀ x ∈ Λ, F x = 0) → AnalyticAt ℂ g ξ →
       g ξ ≠ 0 → (∀ᶠ z in 𝓝 (ξ : ℂ), F z = (z - ξ) ^ n • g z) →
       ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x ∈ Λ, F x = 0) ∧ F ξ ≠ 0 := by
@@ -289,11 +291,8 @@ theorem IsInterpolating.exists_ne_zero (hτ : 0 < τ) (h : IsInterpolating τ Λ
       intro F g hF hFΛ hg hg0 he
       have hFξ : F ξ = 0 := by
         rw [he.self_of_nhds, sub_self, zero_pow n.succ_ne_zero, zero_smul]
-      have hFb : ∀ x : ℝ, ‖deriv F x‖ ≤ (lipNorm F).toReal :=
-        (lipNorm_le_ofReal_iff ENNReal.toReal_nonneg).mp
-          (ENNReal.ofReal_toReal hF.lipNorm_ne_top).symm.le
-      have hB := (hF.dslope_memBernstein hτ.le hFb hFξ).1
-      refine ih (dslope F ξ) g (hB.memLip hτ.le) (fun x hx ↦ ?_) hg hg0 ?_
+      have hB := (hF.dslope_memBernstein hτ (norm_deriv_le_toReal_lipNorm hF) hFξ).1
+      refine ih (dslope F ξ) g (hB.memLip hτ) (fun x hx ↦ ?_) hg hg0 ?_
       · have hne : (x : ℂ) ≠ ξ := by
           exact_mod_cast fun he : x = ξ ↦ hξ (he ▸ hx)
         rw [dslope_of_ne _ hne, slope_def_field, hFΛ x hx, hFξ, sub_self, zero_div]
@@ -316,6 +315,13 @@ theorem IsInterpolating.exists_ne_zero (hτ : 0 < τ) (h : IsInterpolating τ Λ
   obtain ⟨g, hg, hg0, he⟩ := han.analyticOrderAt_ne_top.mp htop
   exact key _ F g hF hFΛ hg hg0 he
 
+/-- First part of the proof of Claim 9: `ρ_Λ(ξ) > 0` for `ξ ∉ Λ`. -/
+theorem IsInterpolating.exists_ne_zero (hτ : 0 < τ) (h : IsInterpolating τ Λ)
+    (hΛ : IsSeparated Λ) {ξ : ℝ} (hξ : ξ ∉ Λ) :
+    ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x ∈ Λ, F x = 0) ∧ F ξ ≠ 0 := by
+  obtain ⟨F, hF, hFΛ, hF0⟩ := exists_eqOn_zero_ne_zero hτ h hΛ
+  exact exists_eqOn_zero_apply_ne_zero hτ.le hξ hF hFΛ hF0
+
 /-- An interpolating sequence and one more point are an interpolating sequence. -/
 protected theorem IsInterpolating.insert (hτ : 0 < τ) (h : IsInterpolating τ Λ) (hΛ : IsSeparated Λ)
     (ξ : ℝ) : IsInterpolating τ (insert ξ Λ) := by
@@ -331,6 +337,42 @@ protected theorem IsInterpolating.insert (hτ : 0 < τ) (h : IsInterpolating τ 
     ring
   · simp only [hFΛ x hx, mul_zero, add_zero]
     exact hGa x hx
+
+/-- A function `g ∈ B¹_τ` with `|g'| ≤ M` on `ℝ` can be divided by three of its zeros: the
+quotient `G` is in `B_τ`, `|G| ≤ τ² M` on `ℝ`, and the quotient by one zero is bounded by `M`. -/
+private lemma exists_quotient_three (hτ : 0 ≤ τ) {g : ℂ → ℂ} (hg : MemLip τ g) {M : ℝ}
+    (hgd : ∀ x : ℝ, ‖deriv g x‖ ≤ M) {a b c : ℝ} (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
+    (ha : g a = 0) (hb : g b = 0) (hc : g c = 0) :
+    ∃ G : ℂ → ℂ, MemBernstein τ G ∧ (∀ z : ℂ, (z - a) * ((z - b) * ((z - c) * G z)) = g z) ∧
+      (∀ x : ℝ, ‖G x‖ ≤ τ ^ 2 * M) ∧ ∀ x : ℝ, ‖((x : ℂ) - b) * (((x : ℂ) - c) * G x)‖ ≤ M := by
+  have hne : ∀ {x y : ℝ}, x ≠ y → (y : ℂ) ≠ x := fun h ↦ by exact_mod_cast h.symm
+  obtain ⟨hB1, hb1⟩ := hg.dslope_memBernstein hτ hgd ha
+  set g₁ : ℂ → ℂ := dslope g a
+  have hg₁b : g₁ b = 0 := dslope_eq_zero_of_eq_zero ha hb (hne hab)
+  have hg₁c : g₁ c = 0 := dslope_eq_zero_of_eq_zero ha hc (hne hac)
+  have hd1 : ∀ x : ℝ, ‖deriv g₁ x‖ ≤ τ * M := hB1.norm_deriv_le hτ hb1
+  obtain ⟨hB2, hb2⟩ := (hB1.memLip hτ).dslope_memBernstein hτ hd1 hg₁b
+  set g₂ : ℂ → ℂ := dslope g₁ b with hg₂
+  have hg₂c : g₂ c = 0 := dslope_eq_zero_of_eq_zero hg₁b hg₁c (hne hbc)
+  have hd2 : ∀ x : ℝ, ‖deriv g₂ x‖ ≤ τ * (τ * M) := hB2.norm_deriv_le hτ hb2
+  obtain ⟨hB3, hb3⟩ := (hB2.memLip hτ).dslope_memBernstein hτ hd2 hg₂c
+  set G : ℂ → ℂ := dslope g₂ c with hG
+  have h1 : ∀ z : ℂ, (z - b) * ((z - c) * G z) = g₁ z := fun z ↦ by
+    rw [hG, sub_mul_dslope hg₂c, hg₂, sub_mul_dslope hg₁b]
+  refine ⟨G, hB3, fun z ↦ ?_, fun x ↦ (hb3 x).trans_eq (by ring), fun x ↦ ?_⟩
+  · rw [h1]
+    exact sub_mul_dslope ha z
+  · rw [h1]
+    exact hb1 x
+
+/-- If two factors of a product have modulus at least `r`, the bound of the product gives the decay
+`r⁻²` of the third. -/
+private lemma sq_mul_norm_le {p q w : ℂ} {r M : ℝ} (hr : 0 ≤ r) (hp : r ≤ ‖p‖) (hq : r ≤ ‖q‖)
+    (h : ‖p * (q * w)‖ ≤ M) : r ^ 2 * ‖w‖ ≤ M := by
+  rw [norm_mul, norm_mul] at h
+  rw [sq, mul_assoc]
+  exact (mul_le_mul hp (mul_le_mul_of_nonneg_right hq (norm_nonneg _))
+    (mul_nonneg hr (norm_nonneg _)) (norm_nonneg _)).trans h
 
 /-- The auxiliary function of the proof of Claim 9: it vanishes on the limit sequence `Γ`, not at
 the origin, and it decays like `1 / x²`. -/
@@ -364,29 +406,10 @@ private theorem exists_decaying_function (hτ : 0 < τ) {Γ : Set ℝ} {d : ℝ}
   obtain ⟨F, hF, hFΓ, hF0⟩ := hi3.exists_ne_zero hτ
     (((hΓsep.insert t₁).insert t₂).insert t₃) h0
   -- divide by the three zeros
-  have hFt₁ : F t₁ = 0 := hFΓ t₁ (by simp)
-  have hFt₂ : F t₂ = 0 := hFΓ t₂ (by simp)
-  have hFt₃ : F t₃ = 0 := hFΓ t₃ (by simp)
-  obtain ⟨hB1, hb1⟩ := hF.dslope_memBernstein hτ.le (norm_deriv_le_toReal_lipNorm hF) hFt₁
-  set F₁ : ℂ → ℂ := dslope F t₁
   set M : ℝ := (lipNorm F).toReal
-  have hne : ∀ {x y : ℝ}, x ≠ y → (x : ℂ) ≠ y := fun h ↦ by exact_mod_cast h
-  have h12 : (t₂ : ℂ) ≠ t₁ := hne h21
-  have h13 : (t₃ : ℂ) ≠ t₁ := hne h3.1
-  have h23 : (t₃ : ℂ) ≠ t₂ := hne h3.2
-  have hF₁t₂ : F₁ t₂ = 0 := dslope_eq_zero_of_eq_zero hFt₁ hFt₂ h12
-  have hF₁t₃ : F₁ t₃ = 0 := dslope_eq_zero_of_eq_zero hFt₁ hFt₃ h13
-  have hL1 := hB1.memLip hτ.le
-  obtain ⟨hB2, -⟩ := hL1.dslope_memBernstein hτ.le (norm_deriv_le_toReal_lipNorm hL1) hF₁t₂
-  set F₂ : ℂ → ℂ := dslope F₁ t₂ with hF₂
-  have hF₂t₃ : F₂ t₃ = 0 := dslope_eq_zero_of_eq_zero hF₁t₂ hF₁t₃ h23
-  have hL2 := hB2.memLip hτ.le
-  obtain ⟨hB3, -⟩ := hL2.dslope_memBernstein hτ.le (norm_deriv_le_toReal_lipNorm hL2) hF₂t₃
-  set G : ℂ → ℂ := dslope F₂ t₃ with hG
-  have hGF : ∀ z : ℂ, (z - t₁) * ((z - t₂) * ((z - t₃) * G z)) = F z := by
-    intro z
-    rw [hG, sub_mul_dslope hF₂t₃, hF₂, sub_mul_dslope hF₁t₂]
-    exact sub_mul_dslope hFt₁ z
+  obtain ⟨G, hB, hGF, -, hbd⟩ := exists_quotient_three hτ.le hF (norm_deriv_le_toReal_lipNorm hF)
+    (Ne.symm h21) (Ne.symm h3.1) (Ne.symm h3.2) (hFΓ t₁ (by simp)) (hFΓ t₂ (by simp))
+    (hFΓ t₃ (by simp))
   have hG0 : G 0 ≠ 0 := by
     intro h
     refine hF0 ?_
@@ -394,20 +417,18 @@ private theorem exists_decaying_function (hτ : 0 < τ) {Γ : Set ℝ} {d : ℝ}
   have hGΓ : ∀ x ∈ Γ, G x = 0 := by
     intro x hx
     have hxt : ∀ t : ℝ, t ∉ Γ → (x : ℂ) - t ≠ 0 := fun t ht ↦
-      sub_ne_zero.mpr (hne fun h ↦ ht (h ▸ hx))
+      sub_ne_zero.mpr (by exact_mod_cast fun h : x = t ↦ ht (h ▸ hx))
     have h := hGF x
     rw [hFΓ x (Or.inr (Or.inr (Or.inr hx)))] at h
     simpa [hxt t₁ ht₁.2, hxt t₂ ht₂.2, hxt t₃ ht₃.2] using h
-  have hB := hB3
-  obtain ⟨-, -, C₀, hC₀⟩ := hB3
+  have hbounded := hB.2.2
+  obtain ⟨C₀, hC₀⟩ := hbounded
   have hC₀0 : 0 ≤ C₀ := (norm_nonneg _).trans (hC₀ 0)
   have hM0 : 0 ≤ M := ENNReal.toReal_nonneg
-  set C : ℝ := 17 * C₀ + 8 * M
-  refine ⟨G, hB, hG0, hGΓ, C, by positivity, fun x ↦ ?_⟩
+  refine ⟨G, hB, hG0, hGΓ, 17 * C₀ + 8 * M, by positivity, fun x ↦ ?_⟩
   rcases le_or_gt (|x|) 4 with hx | hx
   · have h1 : x ^ 2 ≤ 16 := by nlinarith [abs_nonneg x, sq_abs x]
     have := mul_le_mul (hC₀ x) (show 1 + x ^ 2 ≤ 17 by linarith) (by positivity) hC₀0
-    simp only [C]
     linarith
   · have hfar : ∀ t ∈ Ioo (1 : ℝ) 2, |x| / 2 ≤ ‖(x : ℂ) - t‖ := by
       intro t ht
@@ -415,19 +436,12 @@ private theorem exists_decaying_function (hτ : 0 < τ) {Γ : Set ℝ} {d : ℝ}
       have := abs_sub_abs_le_abs_sub x t
       rw [abs_of_pos (by linarith [ht.1] : 0 < t)] at this
       linarith [ht.2]
-    have h1 : (x - t₂ : ℂ) * ((x - t₃) * G x) = F₁ x := by
-      rw [hG, sub_mul_dslope hF₂t₃, hF₂, sub_mul_dslope hF₁t₂]
-    have h2 : |x| / 2 * (|x| / 2 * ‖G x‖) ≤ M := by
-      refine le_trans ?_ (hb1 x)
-      rw [← h1, norm_mul, norm_mul]
-      exact mul_le_mul (hfar t₂ ht₂.1) (mul_le_mul_of_nonneg_right (hfar t₃ ht₃.1)
-        (norm_nonneg _)) (by positivity) (norm_nonneg _)
+    have h2 := sq_mul_norm_le (by positivity) (hfar t₂ ht₂.1) (hfar t₃ ht₃.1) (hbd x)
     have h3 : 1 ≤ x ^ 2 := by nlinarith [abs_nonneg x, sq_abs x]
     have h4 : ‖G x‖ * x ^ 2 ≤ 4 * M := by
       rw [← sq_abs]
       linear_combination 4 * h2
     have h5 := mul_le_mul_of_nonneg_left h3 (norm_nonneg (G x))
-    simp only [C]
     linarith
 
 /-- A function that is small on `L` can be matched on `L` by a small interpolating function. -/
@@ -495,6 +509,51 @@ private theorem exists_small_solution (hτ : 0 < τ) (hδ : 0 < δ) {L : Set ℝ
   have e : ε * (1 + 2 * K / δ) = ε + 2 * K * ε / δ := by ring
   linarith [norm_le_norm_add_norm_sub' (H 0) (G y)]
 
+/-- A continuous function with quadratic decay that vanishes on a limit of sets is small on the
+sets, with the weight `1 + |y|`. -/
+private lemma eventually_norm_mul_le {ι : Type*} {𝒰 : Ultrafilter ι} {L : ι → Set ℝ} {G : ℂ → ℂ}
+    (hG : Continuous fun t : ℝ ↦ G t) {C : ℝ} (hC0 : 0 ≤ C)
+    (hdecay : ∀ x : ℝ, ‖G x‖ * (1 + x ^ 2) ≤ C) (hzero : ∀ x ∈ ultraLimit 𝒰 L, G x = 0)
+    {ε : ℝ} (hε : 0 < ε) : ∀ᶠ i in (𝒰 : Filter ι), ∀ y ∈ L i, ‖G y‖ * (1 + |y|) ≤ ε := by
+  by_contra hcon
+  rw [← Ultrafilter.eventually_not] at hcon
+  push Not at hcon
+  set R : ℝ := 2 * C / ε + 1
+  have hR1 : 1 ≤ R := le_add_of_nonneg_left (by positivity)
+  have hch : ∀ i, ∃ y : ℝ, y ∈ Icc (-R) R ∧
+      ((∃ z ∈ L i, ε < ‖G z‖ * (1 + |z|)) → y ∈ L i ∧ ε < ‖G y‖ * (1 + |y|)) := by
+    intro i
+    by_cases hi : ∃ z ∈ L i, ε < ‖G z‖ * (1 + |z|)
+    · obtain ⟨z, hz, hzε⟩ := hi
+      refine ⟨z, abs_le.mp ?_, fun _ ↦ ⟨hz, hzε⟩⟩
+      by_contra hzR
+      push Not at hzR
+      have h1 : (1 + |z|) * |z| ≤ 2 * (1 + z ^ 2) := by
+        rw [← sq_abs]
+        nlinarith [sq_nonneg (|z| - 1)]
+      have h2 : ε * |z| < ‖G z‖ * (1 + |z|) * |z| :=
+        mul_lt_mul_of_pos_right hzε (by linarith)
+      have h3 := mul_le_mul_of_nonneg_left h1 (norm_nonneg (G z))
+      have h4 : 2 * C < ε * |z| := by
+        have : 2 * C / ε < |z| := by linarith
+        rwa [div_lt_iff₀' hε] at this
+      linarith [hdecay z]
+    · exact ⟨0, ⟨by linarith, by linarith⟩, fun h ↦ absurd h hi⟩
+  choose y hyR hy using hch
+  have hmem : ((𝒰.map y : Ultrafilter ℝ) : Filter ℝ) ≤ 𝓟 (Icc (-R) R) :=
+    le_principal_iff.mpr (Ultrafilter.mem_map.mpr (univ_mem' hyR))
+  obtain ⟨y₀, -, hy₀⟩ := isCompact_Icc.ultrafilter_le_nhds _ hmem
+  have htend : Tendsto y (𝒰 : Filter ι) (𝓝 y₀) := hy₀
+  have hy₀Γ : y₀ ∈ ultraLimit 𝒰 L := by
+    intro e he
+    filter_upwards [hcon, Metric.tendsto_nhds.mp htend e he] with i hi hie
+    exact ⟨y i, (hy i hi).1, hie⟩
+  have hc : Continuous fun t : ℝ ↦ ‖G t‖ * (1 + |t|) := hG.norm.mul (by fun_prop)
+  have h1 : ε ≤ ‖G y₀‖ * (1 + |y₀|) :=
+    ge_of_tendsto ((hc.tendsto y₀).comp htend) (hcon.mono fun i hi ↦ (hy i hi).2.le)
+  rw [hzero y₀ hy₀Γ, norm_zero, zero_mul] at h1
+  linarith
+
 /-- **Claim 9**, uniform in the sequence: the constant `κ` depends only on `τ`, on the separation
 constant, on the interpolation constant and on the distance. The paper states it for one sequence
 and uses it for the sequences `Λ ∪ {ξ}`. -/
@@ -524,7 +583,7 @@ theorem exists_forall_le_norm (hτ : 0 < τ) (hδ : 0 < δ) (K : ℝ) {d : ℝ} 
   have h𝒰 : (𝒰 : Filter ℕ) ≤ atTop := Ultrafilter.of_le _
   set Γ : Set ℝ := BandLip.ultraLimit 𝒰 L
   have hΓs : SepWith Γ δ := SepWith.ultraLimit hs
-  have hΓi : InterpWith τ Γ K := InterpWith.ultraLimit hτ.le hδ hs hi
+  have hΓi : InterpWith τ Γ K := InterpWith.ultraLimit hτ.le hi
   have hΓd : ∀ x ∈ Γ, d ≤ |x| := by
     intro x hx
     refine le_of_forall_pos_le_add fun ε hε ↦ ?_
@@ -534,47 +593,9 @@ theorem exists_forall_le_norm (hτ : 0 < τ) (hδ : 0 < δ) (K : ℝ) {d : ℝ} 
     exists_decaying_function hτ hd ⟨δ, hδ, hΓs⟩ hΓi hΓd
   have hGL := hGB.memLip hτ.le
   -- `G` is small on `L n`
-  have hsm : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in (𝒰 : Filter ℕ), ∀ y ∈ L n, ‖G y‖ * (1 + |y|) ≤ ε := by
-    intro ε hε
-    by_contra hcon
-    rw [← Ultrafilter.eventually_not] at hcon
-    push Not at hcon
-    set R : ℝ := 2 * C / ε + 1
-    have hR1 : 1 ≤ R := le_add_of_nonneg_left (by positivity)
-    have hch : ∀ n, ∃ y : ℝ, y ∈ Icc (-R) R ∧
-        ((∃ z ∈ L n, ε < ‖G z‖ * (1 + |z|)) → y ∈ L n ∧ ε < ‖G y‖ * (1 + |y|)) := by
-      intro n
-      by_cases hn : ∃ z ∈ L n, ε < ‖G z‖ * (1 + |z|)
-      · obtain ⟨z, hz, hzε⟩ := hn
-        refine ⟨z, abs_le.mp ?_, fun _ ↦ ⟨hz, hzε⟩⟩
-        by_contra hzR
-        push Not at hzR
-        have h1 : (1 + |z|) * |z| ≤ 2 * (1 + z ^ 2) := by
-          rw [← sq_abs]
-          nlinarith [sq_nonneg (|z| - 1)]
-        have h2 : ε * |z| < ‖G z‖ * (1 + |z|) * |z| :=
-          mul_lt_mul_of_pos_right hzε (by linarith)
-        have h3 := mul_le_mul_of_nonneg_left h1 (norm_nonneg (G z))
-        have h4 : 2 * C < ε * |z| := by
-          have : 2 * C / ε < |z| := by linarith
-          rwa [div_lt_iff₀' hε] at this
-        linarith [hdecay z]
-      · exact ⟨0, ⟨by linarith, by linarith⟩, fun h ↦ absurd h hn⟩
-    choose y hyR hy using hch
-    have hmem : ((𝒰.map y : Ultrafilter ℝ) : Filter ℝ) ≤ 𝓟 (Icc (-R) R) :=
-      le_principal_iff.mpr (Ultrafilter.mem_map.mpr (univ_mem' hyR))
-    obtain ⟨y₀, -, hy₀⟩ := isCompact_Icc.ultrafilter_le_nhds _ hmem
-    have htend : Tendsto y (𝒰 : Filter ℕ) (𝓝 y₀) := hy₀
-    have hy₀Γ : y₀ ∈ Γ := by
-      intro e he
-      filter_upwards [hcon, Metric.tendsto_nhds.mp htend e he] with n hn hne
-      exact ⟨y n, (hy n hn).1, hne⟩
-    have hc : Continuous fun t : ℝ ↦ ‖G t‖ * (1 + |t|) :=
-      (hGL.1.continuous.comp Complex.continuous_ofReal).norm.mul (by fun_prop)
-    have h1 : ε ≤ ‖G y₀‖ * (1 + |y₀|) :=
-      ge_of_tendsto ((hc.tendsto y₀).comp htend) (hcon.mono fun n hn ↦ (hy n hn).2.le)
-    rw [hGΓ y₀ hy₀Γ, norm_zero, zero_mul] at h1
-    linarith
+  have hsm : ∀ ε : ℝ, 0 < ε → ∀ᶠ n in (𝒰 : Filter ℕ), ∀ y ∈ L n, ‖G y‖ * (1 + |y|) ≤ ε :=
+    fun ε hε ↦ eventually_norm_mul_le (hGL.1.continuous.comp Complex.continuous_ofReal) hC0 hdecay
+      hGΓ hε
   set MG : ℝ := (lipNorm G).toReal
   have : 0 ≤ MG := ENNReal.toReal_nonneg
   have hK : 0 ≤ K := hΓi.nonneg
@@ -675,37 +696,38 @@ theorem exists_interpWith_insert (hτ : 0 < τ) (hδ : 0 < δ) (K : ℝ) {d D : 
     rw [e2]
     exact mul_le_mul_of_nonneg_right (le_max_right _ _) hM
 
-/-- The functions `f_λ` of (4) and (5). -/
-theorem IsInterpolating.exists_dual_functions (hτ : 0 < τ) (h : IsInterpolating τ Λ)
-    (hΛ : IsSeparated Λ) :
-    ∃ C : ℝ, ∀ l ∈ Λ, ∃ f : ℂ → ℂ, MemBernstein τ f ∧ f l = 1 ∧ (∀ x ∈ Λ, x ≠ l → f x = 0) ∧
-      ∀ x : ℝ, ‖f x‖ ≤ C / (1 + |x - l| ^ 2) := by
-  obtain ⟨K, -, hi⟩ := h.exists_interpWith hτ.le
-  obtain ⟨δ, hδ, hsδ⟩ := hΛ
-  set α : ℝ := min δ 1
-  have hα0 : 0 < α := lt_min hδ one_pos
-  have hα1 : α ≤ 1 := min_le_right _ _
-  have hs : SepWith Λ α := fun x hx y hy hxy ↦ (min_le_left _ _).trans (hsδ x hx y hy hxy)
+/-- Adding a point at distance at least `δ` keeps a sequence `δ`-separated. -/
+private lemma SepWith.insert {t : ℝ} (h : SepWith Λ δ) (ht : ∀ x ∈ Λ, δ ≤ |t - x|) :
+    SepWith (insert t Λ) δ := by
+  intro x hx y hy hxy
+  rcases hx with rfl | hx <;> rcases hy with rfl | hy
+  · exact absurd rfl hxy
+  · exact ht y hy
+  · rw [abs_sub_comm]
+    exact ht x hx
+  · exact h x hx y hy hxy
+
+/-- Claim 7 three times: adding the points `l - α/8`, `l + α/8` and `l + α/4` to an `α`-separated
+sequence gives an interpolation constant that does not depend on the sequence nor on `l`. -/
+private lemma exists_interpWith_insert_three (hτ : 0 < τ) {α : ℝ} (hα : 0 < α) (K : ℝ) :
+    ∃ K' : ℝ, 0 ≤ K' ∧ ∀ (Λ : Set ℝ) (l : ℝ), SepWith Λ α → InterpWith τ Λ K → l ∈ Λ →
+      InterpWith τ (insert (l + α / 4) (insert (l + α / 8) (insert (l - α / 8) Λ))) K' ∧
+        SepWith (insert (l + α / 4) (insert (l + α / 8) (insert (l - α / 8) Λ))) (α / 8) := by
   have hα8 : 0 < α / 8 := by positivity
-  have hs8 : SepWith Λ (α / 8) := fun x hx y hy hxy ↦ by linarith [hs x hx y hy hxy]
   obtain ⟨K₁, -, h1⟩ := exists_interpWith_insert hτ hα8 K (D := α / 4) hα8
   obtain ⟨K₂, -, h2⟩ := exists_interpWith_insert hτ hα8 K₁ (D := α / 4) hα8
   obtain ⟨K₃, hK₃, h3⟩ := exists_interpWith_insert hτ hα8 K₂ (D := α / 4) hα8
-  set M : ℝ := K₃ * (8 / α)
-  have hM0 : 0 ≤ M := by positivity
-  set c : ℝ := α ^ 3 / 256
-  have hc0 : 0 < c := by positivity
-  refine ⟨c * (2 * τ ^ 2 * M + 2 * M), fun l hl ↦ ?_⟩
+  refine ⟨K₃, hK₃, fun Λ l hs hi hl ↦ ?_⟩
+  have hs8 : SepWith Λ (α / 8) := fun x hx y hy hxy ↦ by linarith [hs x hx y hy hxy]
   set ξm : ℝ := l - α / 8 with hξm
   set ξp : ℝ := l + α / 8 with hξp
   set ξ₁ : ℝ := l + α / 4 with hξ₁
-  have hfar : ∀ x ∈ Λ, x ≠ l → α ≤ |x - l| := fun x hx hne ↦ hs x hx l hl hne
   -- the distances from the three new points
   have hdist : ∀ t : ℝ, |t - l| ≤ α / 4 → α / 8 ≤ |t - l| → ∀ x ∈ Λ, α / 8 ≤ |t - x| := by
     intro t ht ht' x hx
     by_cases hxl : x = l
     · rwa [hxl]
-    have h4 := hfar x hx hxl
+    have h4 := hs x hx l hl hxl
     have h5 := abs_sub_le x t l
     rw [abs_sub_comm x t] at h5
     linarith
@@ -721,16 +743,7 @@ theorem IsInterpolating.exists_dual_functions (hτ : 0 < τ) (h : IsInterpolatin
     · rw [abs_of_pos (by linarith : 0 < ξp - ξm)]
       linarith
     · exact hdist _ (by linarith) ep.ge x hx
-  have hsep : ∀ (S : Set ℝ) (t : ℝ), SepWith S (α / 8) → (∀ x ∈ S, α / 8 ≤ |t - x|) →
-      SepWith (insert t S) (α / 8) := by
-    intro S t hS ht x hx y hy hxy
-    rcases hx with rfl | hx <;> rcases hy with rfl | hy
-    · exact absurd rfl hxy
-    · exact ht y hy
-    · rw [abs_sub_comm]
-      exact ht x hx
-    · exact hS x hx y hy hxy
-  have hsΛ₁ : SepWith Λ₁ (α / 8) := hsep _ _ hs8 hm
+  have hsΛ₁ : SepWith Λ₁ (α / 8) := hs8.insert hm
   set Λ₂ : Set ℝ := insert ξp Λ₁
   have h1' : ∀ x ∈ Λ₂, α / 8 ≤ |ξ₁ - x| := by
     rintro x (rfl | rfl | hx)
@@ -739,14 +752,58 @@ theorem IsInterpolating.exists_dual_functions (hτ : 0 < τ) (h : IsInterpolatin
     · rw [abs_of_pos (by linarith : 0 < ξ₁ - ξm)]
       linarith
     · exact hdist _ e1.le (by linarith) x hx
-  have hsΛ₂ : SepWith Λ₂ (α / 8) := hsep _ _ hsΛ₁ hp
-  set Λ₃ : Set ℝ := insert ξ₁ Λ₂
-  have hsΛ₃ : SepWith Λ₃ (α / 8) := hsep _ _ hsΛ₂ h1'
+  have hsΛ₂ : SepWith Λ₂ (α / 8) := hsΛ₁.insert hp
   have hlΛ₁ : l ∈ Λ₁ := mem_insert_of_mem _ hl
   have hi₁ : InterpWith τ Λ₁ K₁ := h1 Λ ξm hs8 hi hm ⟨l, hl, em.le.trans (by linarith)⟩
   have hi₂ : InterpWith τ Λ₂ K₂ := h2 Λ₁ ξp hsΛ₁ hi₁ hp ⟨l, hlΛ₁, ep.le.trans (by linarith)⟩
-  have hi₃ : InterpWith τ Λ₃ K₃ :=
-    h3 Λ₂ ξ₁ hsΛ₂ hi₂ h1' ⟨l, mem_insert_of_mem _ hlΛ₁, e1.le⟩
+  exact ⟨h3 Λ₂ ξ₁ hsΛ₂ hi₂ h1' ⟨l, mem_insert_of_mem _ hlΛ₁, e1.le⟩, hsΛ₂.insert h1'⟩
+
+/-- The decay of a dual function: a bounded `G` whose product with the distances to two points
+near `l` is bounded decays like `|x - l|⁻²`. -/
+private lemma mul_one_add_sq_le {G : ℂ} {x l p q α B M : ℝ} (hα1 : α ≤ 1)
+    (hB : ‖G‖ ≤ B) (hM : ‖((x : ℂ) - p) * (((x : ℂ) - q) * G)‖ ≤ M) (hp : |p - l| ≤ α / 4)
+    (hq : |q - l| ≤ α / 4) : ‖G‖ * (1 + (x - l) ^ 2) ≤ 2 * B + 2 * M := by
+  have hB0 : 0 ≤ B := (norm_nonneg _).trans hB
+  have hM0 : 0 ≤ M := (norm_nonneg _).trans hM
+  rcases lt_or_ge (|x - l|) α with hx | hx
+  · have h5 : (x - l) ^ 2 ≤ 1 := by
+      rw [← sq_abs]
+      exact pow_le_one₀ (abs_nonneg _) (hx.le.trans hα1)
+    have := mul_le_mul hB (show 1 + (x - l) ^ 2 ≤ 2 by linarith) (by positivity) hB0
+    linarith
+  · have h6 : ∀ t : ℝ, |t - l| ≤ α / 4 → 3 / 4 * |x - l| ≤ ‖(x : ℂ) - t‖ := by
+      intro t ht
+      rw [← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
+      linarith [abs_sub_le x t l]
+    have h8 := sq_mul_norm_le (by positivity) (h6 p hp) (h6 q hq) hM
+    have h9 : ‖G‖ * (x - l) ^ 2 ≤ 2 * M := by
+      have : ‖G‖ * (x - l) ^ 2 * (9 / 16) ≤ M := by
+        rw [← sq_abs]
+        linear_combination h8
+      linarith
+    linarith
+
+/-- The functions `f_λ` of (4) and (5). -/
+theorem IsInterpolating.exists_dual_functions (hτ : 0 < τ) (h : IsInterpolating τ Λ)
+    (hΛ : IsSeparated Λ) :
+    ∃ C : ℝ, ∀ l ∈ Λ, ∃ f : ℂ → ℂ, MemBernstein τ f ∧ f l = 1 ∧ (∀ x ∈ Λ, x ≠ l → f x = 0) ∧
+      ∀ x : ℝ, ‖f x‖ ≤ C / (1 + |x - l| ^ 2) := by
+  obtain ⟨K, -, hi⟩ := h.exists_interpWith hτ.le
+  obtain ⟨δ, hδ, hsδ⟩ := hΛ
+  set α : ℝ := min δ 1
+  have hα0 : 0 < α := lt_min hδ one_pos
+  have hα1 : α ≤ 1 := min_le_right _ _
+  have hs : SepWith Λ α := fun x hx y hy hxy ↦ (min_le_left _ _).trans (hsδ x hx y hy hxy)
+  obtain ⟨K₃, -, h3⟩ := exists_interpWith_insert_three hτ hα0 K
+  set M : ℝ := K₃ * (8 / α)
+  set c : ℝ := α ^ 3 / 256
+  have hc0 : 0 < c := by positivity
+  refine ⟨c * (2 * τ ^ 2 * M + 2 * M), fun l hl ↦ ?_⟩
+  obtain ⟨hi₃, hsΛ₃⟩ := h3 Λ l hs hi hl
+  set ξm : ℝ := l - α / 8 with hξm
+  set ξp : ℝ := l + α / 8 with hξp
+  set ξ₁ : ℝ := l + α / 4 with hξ₁
+  set Λ₃ : Set ℝ := insert ξ₁ (insert ξp (insert ξm Λ))
   set a : ℝ → ℂ := fun x ↦ if x = l then 1 else 0
   have hal : LipOn Λ₃ a (8 / α) := by
     intro x hx y hy
@@ -778,81 +835,47 @@ theorem IsInterpolating.exists_dual_functions (hτ : 0 < τ) (h : IsInterpolatin
     intro h
     linarith)
   -- divide by the three zeros
-  have hne : ∀ {x y : ℝ}, x ≠ y → (x : ℂ) ≠ y := fun h ↦ by exact_mod_cast h
-  have hpm : (ξp : ℂ) ≠ ξm := hne (by intro h; linarith)
-  have h1m : (ξ₁ : ℂ) ≠ ξm := hne (by intro h; linarith)
-  have h1p : (ξ₁ : ℂ) ≠ ξp := hne (by intro h; linarith)
-  obtain ⟨hB1, hb1⟩ := hg.dslope_memBernstein hτ.le hgd hgm
-  set g₁ : ℂ → ℂ := dslope g ξm
-  have hg₁p : g₁ ξp = 0 := dslope_eq_zero_of_eq_zero hgm hgp hpm
-  have hg₁1 : g₁ ξ₁ = 0 := dslope_eq_zero_of_eq_zero hgm hg1 h1m
-  have hL1 := hB1.memLip hτ.le
-  have hd1 : ∀ x : ℝ, ‖deriv g₁ x‖ ≤ τ * M := hB1.norm_deriv_le hτ.le hb1
-  obtain ⟨hB2, hb2⟩ := hL1.dslope_memBernstein hτ.le hd1 hg₁p
-  set g₂ : ℂ → ℂ := dslope g₁ ξp with hg₂
-  have hg₂1 : g₂ ξ₁ = 0 := dslope_eq_zero_of_eq_zero hg₁p hg₁1 h1p
-  have hL2 := hB2.memLip hτ.le
-  have hd2 : ∀ x : ℝ, ‖deriv g₂ x‖ ≤ τ * (τ * M) := hB2.norm_deriv_le hτ.le hb2
-  obtain ⟨hB3, hb3⟩ := hL2.dslope_memBernstein hτ.le hd2 hg₂1
-  set g₃ : ℂ → ℂ := dslope g₂ ξ₁ with hg₃
-  have hfac : ∀ z : ℂ, (z - ξm) * ((z - ξp) * ((z - ξ₁) * g₃ z)) = g z := by
-    intro z
-    rw [hg₃, sub_mul_dslope hg₂1, hg₂, sub_mul_dslope hg₁p]
-    exact sub_mul_dslope hgm z
+  obtain ⟨G, ⟨hGd, hGt, C, hGC⟩, hfac, hGb, hbd⟩ := exists_quotient_three hτ.le hg hgd
+    (show ξm ≠ ξp by intro h; linarith) (show ξm ≠ ξ₁ by intro h; linarith)
+    (show ξp ≠ ξ₁ by intro h; linarith) hgm hgp hg1
   have hcn : ‖(c : ℂ)‖ = c := Complex.norm_of_nonneg hc0.le
-  refine ⟨fun z ↦ c * g₃ z, ?_, ?_, ?_, ?_⟩
-  · obtain ⟨hd, ht, C, hC⟩ := hB3
-    refine ⟨hd.const_mul _, ht.const_smul _, c * C, fun x ↦ ?_⟩
-    rw [norm_mul, hcn]
-    exact mul_le_mul_of_nonneg_left (hC x) hc0.le
+  refine ⟨fun z ↦ c * G z, ⟨hGd.const_mul _, hGt.const_smul _, c * C, fun x ↦ ?_⟩, ?_,
+    fun x hx hxl ↦ ?_, fun x ↦ ?_⟩
+  · rw [norm_mul, hcn]
+    exact mul_le_mul_of_nonneg_left (hGC x) hc0.le
   · have e : ((l : ℂ) - ξm) * (((l : ℂ) - ξp) * ((l : ℂ) - ξ₁)) = c := by
       simp only [ξm, ξp, ξ₁, c]
       push_cast
       ring
     simp only
     rw [← e, mul_assoc, mul_assoc, hfac, hgl]
-  · intro x hx hxl
-    have h4 := hfar x hx hxl
+  · have h4 : α ≤ |x - l| := hs x hx l hl hxl
     have hxne : ∀ t : ℝ, |t - l| ≤ α / 4 → (x : ℂ) - t ≠ 0 := by
       intro t ht
-      refine sub_ne_zero.mpr (hne fun h ↦ ?_)
-      rw [h] at h4
+      refine sub_ne_zero.mpr fun h ↦ ?_
+      rw [show x = t by exact_mod_cast h] at h4
       linarith
     have h5 := hfac x
     rw [hg0 x (hmem x hx) hxl] at h5
-    have h6 : g₃ x = 0 := by
-      simpa [hxne ξm (by linarith), hxne ξp (by linarith), hxne ξ₁ e1.le] using h5
-    simp only [h6, mul_zero]
-  · intro x
-    have h4 : ‖g₃ x‖ ≤ τ ^ 2 * M := (hb3 x).trans_eq (by ring)
-    rw [norm_mul, hcn, mul_div_assoc]
-    refine mul_le_mul_of_nonneg_left ?_ hc0.le
-    rw [le_div_iff₀ (by positivity)]
-    rw [sq_abs]
-    have hτM : 0 ≤ τ ^ 2 * M := by positivity
-    rcases lt_or_ge (|x - l|) α with hx | hx
-    · have h5 : (x - l) ^ 2 ≤ 1 := by
-        rw [← sq_abs]
-        exact pow_le_one₀ (abs_nonneg _) (hx.le.trans hα1)
-      have := mul_le_mul h4 (show 1 + (x - l) ^ 2 ≤ 2 by linarith) (by positivity) hτM
-      linarith
-    · have h6 : ∀ t : ℝ, |t - l| ≤ α / 4 → 3 / 4 * |x - l| ≤ ‖(x : ℂ) - t‖ := by
-        intro t ht
-        rw [← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
-        linarith [abs_sub_le x t l]
-      have h7 : (x - ξp : ℂ) * ((x - ξ₁) * g₃ x) = g₁ x := by
-        rw [hg₃, sub_mul_dslope hg₂1, hg₂, sub_mul_dslope hg₁p]
-      have h8 : 3 / 4 * |x - l| * (3 / 4 * |x - l| * ‖g₃ x‖) ≤ M := by
-        refine le_trans ?_ (hb1 x)
-        rw [← h7, norm_mul, norm_mul]
-        exact mul_le_mul (h6 ξp (by linarith)) (mul_le_mul_of_nonneg_right (h6 ξ₁ e1.le)
-          (norm_nonneg _)) (by positivity) (norm_nonneg _)
-      have h9 : ‖g₃ x‖ * (x - l) ^ 2 ≤ 2 * M := by
-        have : ‖g₃ x‖ * (x - l) ^ 2 * (9 / 16) ≤ M := by
-          rw [← sq_abs]
-          linear_combination h8
+    have h6 : G x = 0 := by
+      have em : |ξm - l| ≤ α / 4 := by
+        rw [hξm, sub_sub_cancel_left, abs_neg, abs_of_pos (by positivity)]
         linarith
-      linarith
+      have ep : |ξp - l| ≤ α / 4 := by
+        rw [hξp, add_sub_cancel_left, abs_of_pos (by positivity)]
+        linarith
+      have e1 : |ξ₁ - l| ≤ α / 4 := by
+        rw [hξ₁, add_sub_cancel_left, abs_of_pos (by positivity)]
+      simpa [hxne ξm em, hxne ξp ep, hxne ξ₁ e1] using h5
+    simp only [h6, mul_zero]
+  · rw [norm_mul, hcn, mul_div_assoc]
+    refine mul_le_mul_of_nonneg_left ?_ hc0.le
+    rw [le_div_iff₀ (by positivity), sq_abs]
+    have h1 := mul_one_add_sq_le hα1 (hGb x) (hbd x)
+      (show |ξp - l| ≤ α / 4 by
+        rw [hξp, add_sub_cancel_left, abs_of_pos (by positivity)]; linarith)
+      (show |ξ₁ - l| ≤ α / 4 by rw [hξ₁, add_sub_cancel_left, abs_of_pos (by positivity)])
+    linarith
 
 /-- p. 313: a separated interpolating sequence for `B¹_τ` is interpolating for `B_τ`. -/
 theorem IsInterpolating.exists_memBernstein (hτ : 0 < τ) (h : IsInterpolating τ Λ)
@@ -952,14 +975,5 @@ theorem IsInterpolating.upperDensity_lt (hτ : 0 < τ) (h : IsInterpolating τ �
   have hs := isSeparated_shiftSecond he0 heη h2'
   rw [← upperDensity_shiftSecond he0 heη h2']
   exact ((beurling_interpolation hτ).mp fun b hb ↦ hi.exists_memBernstein hτ hs hb).2
-
-/-! ## Implementation notes
-
-* `exists_forall_le_norm` (Claim 9) is stated uniformly in the sequence, which is what the proof of
-  the dual functions needs. NOTEBOOK: the paper divides by two linear factors; three are used here,
-  so that the decay `C / (1 + x²)` gives the estimate for points of `L n` far from the origin.
-* `exists_dual_functions`: the bound of `f_λ` comes from Bernstein's inequality applied to the
-  successive quotients, without the maximum principle.
--/
 
 end BandLip

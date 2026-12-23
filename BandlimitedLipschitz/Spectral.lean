@@ -7,19 +7,12 @@ module
 
 public import BandlimitedLipschitz.Basic
 public import AnalysisToolkit.PaleyWiener.Spectrum
+public import TauCeti.Analysis.Distribution.SchwartzSpace.Fourier
 
 /-!
 # Spectral gaps and the decomposition `f = f₁ + f₂` (Lemmas 2 and 3)
 
 See `blueprint/M12_Spectral.md`.
-
-## Implementation notes
-
-* The kernels are the integrals `laplace φ z = ∫ φ(ξ) e^{-2πizξ} dξ` of compactly supported `φ`;
-  integrating by parts twice gives the decay `(1 + x²)⁻¹` with the factor `e^{2πb|y|}`.
-* In Lemma 3 no partition of unity is needed: `χ(·/R) - ψ` is the sum of the cut-off at the origin
-  and of `χ(·/R) - c₁`, which vanishes near the band.
-* In Lemma 2 the boundedness of `f₂` follows from the Lipschitz bound, without Lemma 3.
 -/
 
 open Set Filter Topology AnalysisToolkit MeasureTheory
@@ -41,20 +34,24 @@ private def laplace (φ : ℝ → ℂ) (z : ℂ) : ℂ :=
 private def mulX (φ : ℝ → ℂ) (ξ : ℝ) : ℂ :=
   -2 * Real.pi * Complex.I * ξ * φ ξ
 
+/-- `mulX` keeps the smoothness. -/
 private lemma contDiff_mulX {n : WithTop ℕ∞} {φ : ℝ → ℂ} (hφ : ContDiff ℝ n φ) :
     ContDiff ℝ n (mulX φ) :=
   (contDiff_const.mul Complex.ofRealCLM.contDiff).mul hφ
 
+/-- The modulus of the exponential in `laplace`. -/
 private lemma norm_exp_laplace (z : ℂ) (ξ : ℝ) :
     ‖Complex.exp (-2 * Real.pi * Complex.I * z * ξ)‖ = Real.exp (2 * Real.pi * z.im * ξ) := by
   rw [Complex.norm_exp]
   congr 1
   simp [Complex.mul_re, Complex.mul_im]
 
+/-- The integrand of `laplace` is integrable. -/
 private lemma integrable_mul_exp {φ : ℝ → ℂ} (hφ : Continuous φ) (hs : HasCompactSupport φ)
     (z : ℂ) : Integrable fun ξ : ℝ ↦ φ ξ * Complex.exp (-2 * Real.pi * Complex.I * z * ξ) :=
   (hφ.mul (by fun_prop)).integrable_of_hasCompactSupport hs.mul_right
 
+/-- `laplace φ` is entire, with derivative `laplace (mulX φ)`. -/
 private lemma hasDerivAt_laplace {φ : ℝ → ℂ} (hφ : Continuous φ) (hs : HasCompactSupport φ)
     (z₀ : ℂ) : HasDerivAt (laplace φ) (laplace (mulX φ) z₀) z₀ := by
   have hm : Continuous (mulX φ) := by unfold mulX; fun_prop
@@ -83,6 +80,7 @@ private lemma hasDerivAt_laplace {φ : ℝ → ℂ} (hφ : Continuous φ) (hs : 
     simp only [id, mul_one] at h
     exact h.congr_deriv (by unfold mulX; ring)
 
+/-- If `φ` is supported in `[-b, b]`, then `laplace φ` has growth `e^{2πb |Im z|}`. -/
 private lemma norm_laplace_le {φ : ℝ → ℂ} {b : ℝ} (hφ : Continuous φ) (hs : HasCompactSupport φ)
     (h0 : ∀ ξ, b < |ξ| → φ ξ = 0) (z : ℂ) :
     ‖laplace φ z‖ ≤ Real.exp (2 * Real.pi * b * |z.im|) * ∫ ξ, ‖φ ξ‖ := by
@@ -98,6 +96,7 @@ private lemma norm_laplace_le {φ : ℝ → ℂ} {b : ℝ} (hφ : Continuous φ)
       rw [abs_mul, abs_mul, abs_of_pos Real.two_pi_pos]; ring
     _ ≤ 2 * Real.pi * b * |z.im| := by gcongr
 
+/-- Integration by parts: `laplace φ' z = 2πiz laplace φ z`. -/
 private lemma laplace_deriv {φ : ℝ → ℂ} (hφ : ContDiff ℝ 1 φ) (hs : HasCompactSupport φ) (z : ℂ) :
     laplace (deriv φ) z = 2 * Real.pi * Complex.I * z * laplace φ z := by
   set e : ℝ → ℂ := fun ξ ↦ Complex.exp (-2 * Real.pi * Complex.I * z * ξ) with he
@@ -121,6 +120,7 @@ private lemma laplace_deriv {φ : ℝ → ℂ} (hφ : ContDiff ℝ 1 φ) (hs : H
   change ∫ ξ, deriv φ ξ * e ξ = 2 * Real.pi * Complex.I * z * ∫ ξ, φ ξ * e ξ
   linear_combination h
 
+/-- The derivative of a function supported in `[-b, b]` is supported there too. -/
 private lemma deriv_eq_zero_of_abs {φ : ℝ → ℂ} {b : ℝ} (h0 : ∀ ξ, b < |ξ| → φ ξ = 0) (ξ : ℝ)
     (hξ : b < |ξ|) : deriv φ ξ = 0 := by
   have hU : IsOpen {x : ℝ | b < |x|} := isOpen_lt continuous_const continuous_abs
@@ -157,6 +157,7 @@ private lemma exists_norm_laplace_le {φ : ℝ → ℂ} {b : ℝ} (hφ : ContDif
   have h6 := mul_le_mul_of_nonneg_right (h5.trans h3) (norm_nonneg (laplace φ z))
   linear_combination h1 + h2 + h6
 
+/-- A translate of `(1 + t²)⁻¹` is integrable. -/
 private lemma integrable_inv_one_add_sub_sq (x : ℝ) :
     Integrable fun t : ℝ ↦ (1 + (x - t) ^ 2)⁻¹ :=
   integrable_inv_one_add_sq.comp_sub_left x
@@ -232,6 +233,7 @@ private lemma memBernstein_integral_laplace {φ : ℝ → ℂ} {h : ℝ → ℂ}
   refine ⟨hd, isExpTypeLE_of_norm_le_im (by positivity) hnorm, M * C * Real.pi, fun x ↦ ?_⟩
   simpa using hnorm x
 
+/-- The Fourier transform of a Schwartz function as a value of `laplace`. -/
 private lemma fourier_eq_laplace (φ : 𝓢(ℝ, ℂ)) (t : ℝ) :
     (𝓕 φ : 𝓢(ℝ, ℂ)) t = laplace φ t := by
   rw [SchwartzMap.fourier_coe, Real.fourier_real_eq_integral_exp_smul]
@@ -242,38 +244,21 @@ private lemma fourier_eq_laplace (φ : 𝓢(ℝ, ℂ)) (t : ℝ) :
   push_cast
   ring
 
+/-- The inverse Fourier transform of a Schwartz function as a value of `laplace`. -/
 private lemma fourierInv_eq_laplace (φ : 𝓢(ℝ, ℂ)) (t : ℝ) :
     (𝓕⁻ φ : 𝓢(ℝ, ℂ)) t = laplace φ (-t) := by
   rw [SchwartzMap.fourierInv_coe, Real.fourierInv_eq_fourier_neg, ← SchwartzMap.fourier_coe,
     fourier_eq_laplace, Complex.ofReal_neg]
 
-/-- `∫ 𝓕 φ = φ 0`. -/
-private lemma integral_fourier_schwartz (φ : 𝓢(ℝ, ℂ)) : ∫ t, (𝓕 φ : 𝓢(ℝ, ℂ)) t = φ 0 := by
-  have h : (𝓕⁻ (𝓕 φ : 𝓢(ℝ, ℂ)) : 𝓢(ℝ, ℂ)) 0 = φ 0 := by
-    rw [FourierTransform.fourierInv_fourier_eq]
-  rw [← h, SchwartzMap.fourierInv_coe, Real.fourierInv_eq']
-  simp
-
-/-- `∫ 𝓕⁻ φ = φ 0`. -/
-private lemma integral_fourierInv_schwartz (φ : 𝓢(ℝ, ℂ)) :
-    ∫ t, (𝓕⁻ φ : 𝓢(ℝ, ℂ)) t = φ 0 := by
-  have h : (𝓕 (𝓕⁻ φ : 𝓢(ℝ, ℂ)) : 𝓢(ℝ, ℂ)) 0 = φ 0 := by
-    rw [FourierTransform.fourier_fourierInv_eq]
-  rw [← h, SchwartzMap.fourier_coe, Real.fourier_real_eq_integral_exp_smul]
-  simp
-
 /-! ### Functions of linear growth -/
 
+/-- A function of `B¹_τ` is Lipschitz on `ℝ`, with the bound of its derivative. -/
 private lemma MemLip.exists_lipschitz (hf : MemLip τ f) :
     ∃ M : ℝ, 0 ≤ M ∧ (∀ x : ℝ, ‖deriv f x‖ ≤ M) ∧ ∀ x y : ℝ, ‖f x - f y‖ ≤ M * |x - y| := by
   obtain ⟨M, hM⟩ := hf.2.2.2
-  refine ⟨M, (norm_nonneg _).trans (hM 0), hM, fun x y ↦ ?_⟩
-  have h := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le (s := univ)
-    (f := fun t : ℝ ↦ f t) (f' := fun t : ℝ ↦ deriv f t) (C := M)
-    (fun t _ ↦ (hf.1 t).hasDerivAt.comp_ofReal.hasDerivWithinAt) (fun t _ ↦ hM t) convex_univ
-    (mem_univ y) (mem_univ x)
-  simpa [Real.norm_eq_abs] using h
+  exact ⟨M, (norm_nonneg _).trans (hM 0), hM, hf.norm_sub_le hM⟩
 
+/-- A Schwartz function times a continuous function of linear growth is integrable. -/
 private lemma integrable_schwartz_mul (ψ : 𝓢(ℝ, ℂ)) {h : ℝ → ℂ} (hh : Continuous h) {A B : ℝ}
     (hle : ∀ x, ‖h x‖ ≤ A + B * |x|) : Integrable fun x ↦ ψ x * h x := by
   have h1 : Integrable fun x ↦ A * ‖ψ x‖ + B * (‖x‖ ^ 1 * ‖ψ x‖) :=
@@ -493,10 +478,52 @@ private lemma exists_modulation (η : 𝓢(ℝ, ℂ)) (hη : HasCompactSupport �
   rw [h1]
   ring
 
-/-- **Lemma 3.** A function of `B¹_τ` with a spectral gap at the origin is bounded. -/
-theorem MemLip.memBernstein_of_hasSpectralGap (hτ : 0 ≤ τ) (hf : MemLip τ f) (hε : 0 < ε)
-    (h : HasSpectralGap f ε) : MemBernstein τ f := by
-  refine ⟨hf.1, hf.isExpTypeLE hτ, ?_⟩
+/-- Dilation: if `χR ξ = χ (ξ / R)`, then pairing `g` with `𝓕⁻ χR` is pairing `g (· / R)` with
+`𝓕⁻ χ`. -/
+private lemma integral_fourierInv_mul_dilate {χ χR : 𝓢(ℝ, ℂ)} {R : ℝ} (hR : 0 < R)
+    (h : ∀ ξ, χR ξ = χ (ξ / R)) (g : ℝ → ℂ) :
+    ∫ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * g t = ∫ t : ℝ, (𝓕⁻ χ : 𝓢(ℝ, ℂ)) t * g (t / R) := by
+  have hscale : ∀ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t = R * (𝓕⁻ χ : 𝓢(ℝ, ℂ)) (R * t) := by
+    intro t
+    rw [fourierInv_eq_laplace, fourierInv_eq_laplace, laplace, laplace,
+      ← abs_of_pos hR, ← Complex.real_smul, ← Measure.integral_comp_div, abs_of_pos hR]
+    refine integral_congr_ae (.of_forall fun ξ ↦ ?_)
+    have hRc : (R : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 hR.ne'
+    dsimp only
+    rw [h]
+    congr 2
+    push_cast
+    field_simp
+  set F : ℝ → ℂ := fun s ↦ (𝓕⁻ χ : 𝓢(ℝ, ℂ)) s * g (s / R) with hF
+  have h1 : ∀ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * g t = R * F (R * t) := by
+    intro t
+    simp only [hF, hscale, mul_div_cancel_left₀ t hR.ne', mul_assoc]
+  rw [integral_congr_ae (.of_forall h1), integral_const_mul, Measure.integral_comp_mul_left,
+    abs_of_pos (inv_pos.2 hR), Complex.real_smul, Complex.ofReal_inv,
+    mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.2 hR.ne')]
+
+/-- The pairing of `f` with `𝓕⁻ η` vanishes if `η` is supported in the spectral gap of `f`. -/
+private lemma integral_fourierInv_mul_eq_zero_of_gap (h : HasSpectralGap f ε) (η : 𝓢(ℝ, ℂ))
+    (hηs : HasCompactSupport η) (hη : tsupport η ⊆ Ioo (-ε) ε) (x : ℝ) :
+    ∫ t : ℝ, (𝓕⁻ η : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) = 0 := by
+  obtain ⟨η', hη', heq⟩ := exists_modulation (f := f) η hηs x
+  rw [heq]
+  exact h η' (hη'.trans hη)
+
+/-- The pairing of `f ∈ B¹_τ` with `𝓕⁻ η` vanishes if `η` is supported off the band. -/
+private lemma MemLip.integral_fourierInv_mul_eq_zero (hτ : 0 ≤ τ) (hf : MemLip τ f) (η : 𝓢(ℝ, ℂ))
+    (hηs : HasCompactSupport η) (hη : tsupport η ⊆ (Metric.closedBall 0 (τ / (2 * Real.pi)))ᶜ)
+    (x : ℝ) : ∫ t : ℝ, (𝓕⁻ η : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) = 0 := by
+  obtain ⟨η', hη', heq⟩ := exists_modulation (f := f) η hηs x
+  rw [heq]
+  exact hf.integral_fourier_mul_eq_zero hτ η' (hη'.trans hη)
+
+/-- The reproducing formula of Lemma 3: a function of `B¹_τ` with a spectral gap at the origin is
+its own convolution with `𝓕⁻ ψ`, where `ψ` is a cut-off that vanishes near `0`. -/
+private lemma MemLip.exists_eq_integral_fourierInv (hτ : 0 ≤ τ) (hf : MemLip τ f) (hε : 0 < ε)
+    (h : HasSpectralGap f ε) :
+    ∃ ψ : 𝓢(ℝ, ℂ), HasCompactSupport ψ ∧ (0 : ℝ) ∉ tsupport ψ ∧
+      ∀ x : ℝ, f x = ∫ t : ℝ, (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) := by
   set β := τ / (2 * Real.pi)
   have hβ0 : 0 ≤ β := div_nonneg hτ Real.two_pi_pos.le
   set r := max (β + 1) ε
@@ -516,96 +543,74 @@ theorem MemLip.memBernstein_of_hasSpectralGap (hτ : 0 ≤ τ) (hf : MemLip τ f
     refine (hU.eventually_mem h0).mono fun ξ (hξ' : |ξ| < ε / 4) ↦ ?_
     change c₁ ξ - c₀ ξ = 0
     rw [hc₁1 ξ (by linarith), hc₀1 ξ hξ'.le, sub_self]
+  have hc₀gap : tsupport c₀ ⊆ Ioo (-ε) ε := by
+    have h1 : tsupport c₀ ⊆ {ξ : ℝ | |ξ| ≤ ε / 2} := by
+      refine closure_minimal (fun ξ hξ ↦ ?_) (isClosed_le continuous_abs continuous_const)
+      by_contra hlt
+      exact hξ (hc₀0 ξ (not_le.1 hlt).le)
+    refine h1.trans fun ξ hξ ↦ abs_lt.1 ?_
+    have h2 : |ξ| ≤ ε / 2 := hξ
+    linarith
+  refine ⟨ψ, hψs, hψ0, fun x ↦ ?_⟩
+  obtain ⟨C, hC⟩ := hf.exists_norm_integral_sub_le (𝓕⁻ χ : 𝓢(ℝ, ℂ))
+    (by rw [SchwartzMap.integral_fourierInv_eq_apply_zero, hχ1 0 (by simp)])
+  set I := ∫ t : ℝ, (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ)
+  have hbig : ∀ R : ℝ, r + 1 ≤ R → ‖I - f x‖ ≤ C / R := by
+    intro R hR
+    have hR0 : 0 < R := by linarith
+    have hs : HasCompactSupport fun ξ ↦ χ (ξ / R) := by
+      simpa only [smul_eq_mul, ← div_eq_inv_mul] using hχs.comp_smul (inv_ne_zero hR0.ne')
+    set χR : 𝓢(ℝ, ℂ) := hs.toSchwartzMap ((χ.smooth _).comp (contDiff_id.div_const R))
+    have hχRa : ∀ ξ, χR ξ = χ (ξ / R) := fun _ ↦ rfl
+    -- `χ (· / R) - ψ` splits into a part in the gap and a part off the band.
+    set η₂ : 𝓢(ℝ, ℂ) := χR - c₁ with hη₂
+    have hη₂s : HasCompactSupport η₂ := hs.sub hc₁s
+    have hη₂0 : tsupport η₂ ⊆ (Metric.closedBall 0 β)ᶜ := by
+      have h1 : tsupport η₂ ⊆ {ξ : ℝ | r ≤ |ξ|} := by
+        refine closure_minimal (fun ξ hξ ↦ ?_) (isClosed_le continuous_const continuous_abs)
+        by_contra hlt
+        have hlt' : |ξ| < r := not_le.1 hlt
+        refine hξ ?_
+        change χ (ξ / R) - c₁ ξ = 0
+        rw [hχ1 (ξ / R) (by
+          rw [abs_div, abs_of_pos hR0, div_le_one hR0]; linarith), hc₁1 ξ hlt'.le, sub_self]
+      intro ξ hξ hmem
+      rw [mem_closedBall_zero_iff, Real.norm_eq_abs] at hmem
+      have h2 : r ≤ |ξ| := h1 hξ
+      linarith
+    have hsum : χR = c₀ + η₂ + ψ := by
+      rw [hη₂, hψ]
+      abel
+    have hIR : ∫ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) = I := by
+      have h1 : ∀ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) =
+          (𝓕⁻ c₀ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) + (𝓕⁻ η₂ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) +
+            (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) := by
+        intro t
+        rw [hsum, FourierTransform.fourierInv_add, FourierTransform.fourierInv_add,
+          add_apply, add_apply, add_mul, add_mul]
+      have i₀ := hf.integrable_schwartz_mul_sub (𝓕⁻ c₀ : 𝓢(ℝ, ℂ)) x
+      have i₂ := hf.integrable_schwartz_mul_sub (𝓕⁻ η₂ : 𝓢(ℝ, ℂ)) x
+      have iψ := hf.integrable_schwartz_mul_sub (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) x
+      have i₀₂ : Integrable fun t : ℝ ↦ (𝓕⁻ c₀ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) +
+          (𝓕⁻ η₂ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) := i₀.add i₂
+      rw [integral_congr_ae (.of_forall h1), integral_add i₀₂ iψ, integral_add i₀ i₂,
+        integral_fourierInv_mul_eq_zero_of_gap h c₀ hc₀s hc₀gap,
+        hf.integral_fourierInv_mul_eq_zero hτ η₂ hη₂s hη₂0, zero_add, zero_add]
+    rw [← hIR, integral_fourierInv_mul_dilate hR0 hχRa fun t ↦ f (x - t : ℝ)]
+    exact hC R hR0 x
+  have hlim : Tendsto (fun R : ℝ ↦ C / R) atTop (𝓝 0) := tendsto_const_nhds.div_atTop tendsto_id
+  have h0 : ‖I - f x‖ ≤ 0 :=
+    ge_of_tendsto hlim ((eventually_ge_atTop (r + 1)).mono hbig)
+  exact (sub_eq_zero.1 (norm_le_zero_iff.1 h0)).symm
+
+/-- A function of `B¹_τ` that is its own convolution with `𝓕⁻ ψ`, `ψ` vanishing near `0`, is
+bounded on `ℝ`: integration by parts moves a primitive of `𝓕⁻ ψ` onto `f'`. -/
+private lemma MemLip.exists_norm_le_of_eq_integral (hf : MemLip τ f) (ψ : 𝓢(ℝ, ℂ))
+    (hψs : HasCompactSupport ψ) (hψ0 : (0 : ℝ) ∉ tsupport ψ)
+    (hfψ : ∀ x : ℝ, f x = ∫ t : ℝ, (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ)) :
+    ∃ C : ℝ, ∀ x : ℝ, ‖f x‖ ≤ C := by
   obtain ⟨θ, hθ, hθs⟩ := exists_mulX_eq ψ hψ0
   have hθc : HasCompactSupport θ := hψs.of_isClosed_subset (isClosed_tsupport _) hθs
-  -- `f` is the convolution of itself with `𝓕⁻ ψ`.
-  have hfψ : ∀ x : ℝ, f x = ∫ t : ℝ, (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) := by
-    intro x
-    obtain ⟨C, hC⟩ := hf.exists_norm_integral_sub_le (𝓕⁻ χ : 𝓢(ℝ, ℂ))
-      (by rw [integral_fourierInv_schwartz, hχ1 0 (by simp)])
-    set I := ∫ t : ℝ, (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ)
-    have hbig : ∀ R : ℝ, r + 1 ≤ R → ‖I - f x‖ ≤ C / R := by
-      intro R hR
-      have hR0 : 0 < R := by linarith
-      have hs : HasCompactSupport fun ξ ↦ χ (ξ / R) := by
-        simpa only [smul_eq_mul, ← div_eq_inv_mul] using hχs.comp_smul (inv_ne_zero hR0.ne')
-      set χR : 𝓢(ℝ, ℂ) := hs.toSchwartzMap ((χ.smooth _).comp (contDiff_id.div_const R))
-      have hχRa : ∀ ξ, χR ξ = χ (ξ / R) := fun _ ↦ rfl
-      have hscale : ∀ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t = R * (𝓕⁻ χ : 𝓢(ℝ, ℂ)) (R * t) := by
-        intro t
-        rw [fourierInv_eq_laplace, fourierInv_eq_laplace, laplace, laplace,
-          ← abs_of_pos hR0, ← Complex.real_smul, ← Measure.integral_comp_div, abs_of_pos hR0]
-        refine integral_congr_ae (.of_forall fun ξ ↦ ?_)
-        have hRc : (R : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 hR0.ne'
-        dsimp only
-        rw [hχRa]
-        congr 2
-        push_cast
-        field_simp
-      -- `χ (· / R) - ψ` splits into a part in the gap and a part off the band.
-      set η₂ : 𝓢(ℝ, ℂ) := χR - c₁ with hη₂
-      have hη₂s : HasCompactSupport η₂ := hs.sub hc₁s
-      have hη₂0 : tsupport η₂ ⊆ (Metric.closedBall 0 β)ᶜ := by
-        have h1 : tsupport η₂ ⊆ {ξ : ℝ | r ≤ |ξ|} := by
-          refine closure_minimal (fun ξ hξ ↦ ?_) (isClosed_le continuous_const continuous_abs)
-          by_contra hlt
-          have hlt' : |ξ| < r := not_le.1 hlt
-          refine hξ ?_
-          change χ (ξ / R) - c₁ ξ = 0
-          rw [hχ1 (ξ / R) (by
-            rw [abs_div, abs_of_pos hR0, div_le_one hR0]; linarith), hc₁1 ξ hlt'.le, sub_self]
-        intro ξ hξ hmem
-        rw [mem_closedBall_zero_iff, Real.norm_eq_abs] at hmem
-        have h2 : r ≤ |ξ| := h1 hξ
-        linarith
-      have hz₀ : ∫ t : ℝ, (𝓕⁻ c₀ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) = 0 := by
-        obtain ⟨η', hη', heq⟩ := exists_modulation (f := f) c₀ hc₀s x
-        rw [heq]
-        refine h η' (hη'.trans ?_)
-        have h1 : tsupport c₀ ⊆ {ξ : ℝ | |ξ| ≤ ε / 2} := by
-          refine closure_minimal (fun ξ hξ ↦ ?_) (isClosed_le continuous_abs continuous_const)
-          by_contra hlt
-          exact hξ (hc₀0 ξ (not_le.1 hlt).le)
-        refine h1.trans fun ξ hξ ↦ abs_lt.1 ?_
-        have h2 : |ξ| ≤ ε / 2 := hξ
-        linarith
-      have hz₂ : ∫ t : ℝ, (𝓕⁻ η₂ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) = 0 := by
-        obtain ⟨η', hη', heq⟩ := exists_modulation (f := f) η₂ hη₂s x
-        rw [heq]
-        exact hf.integral_fourier_mul_eq_zero hτ η' (hη'.trans hη₂0)
-      have hsum : χR = c₀ + η₂ + ψ := by
-        rw [hη₂, hψ]
-        abel
-      have hIR : ∫ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) = I := by
-        have h1 : ∀ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) =
-            (𝓕⁻ c₀ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) + (𝓕⁻ η₂ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) +
-              (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) := by
-          intro t
-          rw [hsum, FourierTransform.fourierInv_add, FourierTransform.fourierInv_add,
-            add_apply, add_apply, add_mul, add_mul]
-        have i₀ := hf.integrable_schwartz_mul_sub (𝓕⁻ c₀ : 𝓢(ℝ, ℂ)) x
-        have i₂ := hf.integrable_schwartz_mul_sub (𝓕⁻ η₂ : 𝓢(ℝ, ℂ)) x
-        have iψ := hf.integrable_schwartz_mul_sub (𝓕⁻ ψ : 𝓢(ℝ, ℂ)) x
-        have i₀₂ : Integrable fun t : ℝ ↦ (𝓕⁻ c₀ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) +
-            (𝓕⁻ η₂ : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) := i₀.add i₂
-        rw [integral_congr_ae (.of_forall h1), integral_add i₀₂ iψ, integral_add i₀ i₂,
-          hz₀, hz₂, zero_add, zero_add]
-      have hsub : ∫ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) =
-          ∫ t : ℝ, (𝓕⁻ χ : 𝓢(ℝ, ℂ)) t * f (x - t / R : ℝ) := by
-        set F : ℝ → ℂ := fun s ↦ (𝓕⁻ χ : 𝓢(ℝ, ℂ)) s * f (x - s / R : ℝ) with hF
-        have h1 : ∀ t : ℝ, (𝓕⁻ χR : 𝓢(ℝ, ℂ)) t * f (x - t : ℝ) = R * F (R * t) := by
-          intro t
-          simp only [hF, hscale, mul_div_cancel_left₀ t hR0.ne', mul_assoc]
-        rw [integral_congr_ae (.of_forall h1), integral_const_mul, Measure.integral_comp_mul_left,
-          abs_of_pos (inv_pos.2 hR0), Complex.real_smul, Complex.ofReal_inv,
-          mul_inv_cancel_left₀ (Complex.ofReal_ne_zero.2 hR0.ne')]
-      rw [← hIR, hsub]
-      exact hC R hR0 x
-    have hlim : Tendsto (fun R : ℝ ↦ C / R) atTop (𝓝 0) := tendsto_const_nhds.div_atTop tendsto_id
-    have h0 : ‖I - f x‖ ≤ 0 :=
-      ge_of_tendsto hlim ((eventually_ge_atTop (r + 1)).mono hbig)
-    exact (sub_eq_zero.1 (norm_le_zero_iff.1 h0)).symm
-  -- Integration by parts.
   obtain ⟨M, -, hM, -⟩ := hf.exists_lipschitz
   set Θ : 𝓢(ℝ, ℂ) := -(𝓕⁻ θ : 𝓢(ℝ, ℂ))
   refine ⟨M * ∫ t, ‖Θ t‖, fun x ↦ ?_⟩
@@ -636,6 +641,12 @@ theorem MemLip.memBernstein_of_hasSpectralGap (hτ : 0 ≤ τ) (hf : MemLip τ f
   rw [norm_mul, mul_comm]
   exact mul_le_mul_of_nonneg_right (hM (x - t)) (norm_nonneg _)
 
+/-- **Lemma 3.** A function of `B¹_τ` with a spectral gap at the origin is bounded. -/
+theorem MemLip.memBernstein_of_hasSpectralGap (hτ : 0 ≤ τ) (hf : MemLip τ f) (hε : 0 < ε)
+    (h : HasSpectralGap f ε) : MemBernstein τ f := by
+  obtain ⟨ψ, hψs, hψ0, hfψ⟩ := hf.exists_eq_integral_fourierInv hτ hε h
+  exact ⟨hf.1, hf.isExpTypeLE hτ, hf.exists_norm_le_of_eq_integral ψ hψs hψ0 hfψ⟩
+
 /-- **Lemma 2.** Each `f ∈ B¹_τ` is `f₁ + f₂` with `f₁ ∈ B¹_τ` of exponential type at most `ε` and
 `f₂ ∈ B_τ`. -/
 theorem MemLip.exists_add (hτ : 0 ≤ τ) (hf : MemLip τ f) (hε : 0 < ε) :
@@ -656,7 +667,7 @@ theorem MemLip.exists_add (hτ : 0 ≤ τ) (hf : MemLip τ f) (hε : 0 < ε) :
   rw [h2b] at hG
   set Φ : 𝓢(ℝ, ℂ) := 𝓕 φ with hΦ
   have hΦ1 : ∫ t, Φ t = 1 := by
-    rw [hΦ, integral_fourier_schwartz, hφ1 0 (by rw [abs_zero]; positivity)]
+    rw [hΦ, SchwartzMap.integral_fourier_eq, hφ1 0 (by rw [abs_zero]; positivity)]
   obtain ⟨M, -, hM, -⟩ := hf.exists_lipschitz
   -- The convolution of `f` with `Φ` on the real line.
   set F : ℝ → ℂ := fun x ↦ ∫ t : ℝ, Φ t * f (x - t : ℝ)

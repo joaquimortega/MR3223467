@@ -5,7 +5,13 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import Mathlib
+public import Mathlib.Analysis.Calculus.ParametricIntegral
+public import Mathlib.Analysis.Complex.CauchyIntegral
+public import Mathlib.Analysis.Complex.RemovableSingularity
+public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.ArctanDeriv
+public import TauCeti.MeasureTheory.Integral.Exp.Decay
 
 /-!
 # Integrals over vertical lines and elementary blocks
@@ -140,6 +146,119 @@ private theorem tendsto_integral_inv_sub {c₁ c₂ : ℝ} {p : ℂ} (h1 : c₁ 
   rw [show ((Real.pi : ℂ) - ((-Real.pi : ℝ) : ℂ)) = 2 * Real.pi by push_cast; ring] at this
   simpa only [e] using this
 
+/-- On a vertical line without poles, `G` is integrable and the integral of the regular part `H`
+is the integral of `G` minus the integrals of the simple poles. -/
+private lemma integrable_and_integral_line_eq {G H : ℂ → ℂ} {c : ℝ} (P : Finset ℂ) (r : ℂ → ℂ)
+    (hcP : ∀ p ∈ P, p.re ≠ c) (hH : ∀ t : ℝ, ContinuousAt H (c + t * I))
+    (hG : ∀ t : ℝ, G (c + t * I) = H (c + t * I) + ∑ p ∈ P, r p / (c + t * I - p)) {C T : ℝ}
+    (hdecay : ∀ t : ℝ, T ≤ |t| → ‖G (c + t * I)‖ ≤ C / t ^ 2) :
+    Integrable (fun t : ℝ ↦ G (c + t * I)) ∧ ∀ R : ℝ,
+      ∫ t in (-R)..R, H (c + t * I) = (∫ t in (-R)..R, G (c + t * I))
+        - ∑ p ∈ P, r p * ∫ t in (-R)..R, ((c : ℂ) + t * I - p)⁻¹ := by
+  have hne : ∀ p ∈ P, ∀ t : ℝ, (c : ℂ) + t * I - p ≠ 0 := by
+    intro p hp t h
+    exact hcP p hp (by rw [← sub_eq_zero.1 h]; simp)
+  have hcont : ∀ p ∈ P, Continuous fun t : ℝ ↦ ((c : ℂ) + t * I - p)⁻¹ :=
+    fun p hp ↦ Continuous.inv₀ (by fun_prop) (hne p hp)
+  have hHc : Continuous fun t : ℝ ↦ H (c + t * I) :=
+    continuous_iff_continuousAt.2 fun t ↦
+      (hH t).comp (f := fun t : ℝ ↦ (c : ℂ) + t * I) (by fun_prop)
+  have hGeq : ∀ t : ℝ, G (c + t * I) = H (c + t * I)
+      + ∑ p ∈ P, r p * ((c : ℂ) + t * I - p)⁻¹ := by
+    intro t
+    rw [hG t]
+    simp only [div_eq_mul_inv]
+  have hsumc : Continuous fun t : ℝ ↦ ∑ p ∈ P, r p * ((c : ℂ) + t * I - p)⁻¹ :=
+    continuous_finsetSum _ fun p hp ↦ continuous_const.mul (hcont p hp)
+  have hGc : Continuous fun t : ℝ ↦ G (c + t * I) := by
+    simp only [hGeq]; exact hHc.add hsumc
+  refine ⟨integrable_of_norm_le_div_sq hGc hdecay, fun R ↦ ?_⟩
+  have hint : ∀ p ∈ P, IntervalIntegrable (fun t : ℝ ↦ r p * ((c : ℂ) + t * I - p)⁻¹)
+      volume (-R) R := fun p hp ↦ (continuous_const.mul (hcont p hp)).intervalIntegrable _ _
+  simp only [hGeq]
+  rw [intervalIntegral.integral_add (hHc.intervalIntegrable _ _)
+    (hsumc.intervalIntegrable _ _), intervalIntegral.integral_finsetSum hint]
+  simp only [intervalIntegral.integral_const_mul, add_sub_cancel_right]
+
+/-- The integrals of the regular part over the horizontal sides of the rectangles of height `R`
+tend to zero. -/
+private lemma tendsto_integral_horizontal {G H : ℂ → ℂ} {c₁ c₂ : ℝ} (hc : c₁ < c₂)
+    (P : Finset ℂ) (r : ℂ → ℂ)
+    (hG : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → z ∉ P → G z = H z + ∑ p ∈ P, r p / (z - p))
+    {C T : ℝ} (hdecay : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → T ≤ |z.im| → ‖G z‖ ≤ C / z.im ^ 2)
+    (σ : ℝ → ℝ) (hσ : ∀ R, 0 ≤ R → |σ R| = R) :
+    Tendsto (fun R : ℝ ↦ ∫ x in c₁..c₂, H (x + σ R * I)) atTop (𝓝 0) := by
+  have hbd : Tendsto (fun R : ℝ ↦ (C / R ^ 2 + ∑ p ∈ P, ‖r p‖ / (R - |p.im|)) * |c₂ - c₁|)
+      atTop (𝓝 0) := by
+    have h1 : Tendsto (fun R : ℝ ↦ C / R ^ 2) atTop (𝓝 0) :=
+      tendsto_const_nhds.div_atTop (tendsto_pow_atTop two_ne_zero)
+    have h2 : Tendsto (fun R : ℝ ↦ ∑ p ∈ P, ‖r p‖ / (R - |p.im|)) atTop
+        (𝓝 (∑ _p ∈ P, 0)) :=
+      tendsto_finsetSum _ fun p _ ↦ tendsto_const_nhds.div_atTop
+        (tendsto_atTop_add_const_right _ _ tendsto_id)
+    simpa using (h1.add h2).mul_const |c₂ - c₁|
+  have hsum0 : 0 ≤ ∑ p ∈ P, |p.im| := Finset.sum_nonneg fun _ _ ↦ abs_nonneg _
+  refine squeeze_zero_norm' ?_ hbd
+  filter_upwards [eventually_ge_atTop (max T 1 + ∑ p ∈ P, |p.im|)] with R hR
+  have hR1 : 1 ≤ R := by linarith [le_max_right T 1]
+  refine intervalIntegral.norm_integral_le_of_norm_le_const fun x hx ↦ ?_
+  rw [uIoc_of_le hc.le] at hx
+  have hre : ((x : ℂ) + σ R * I).re = x := by simp
+  have him : ((x : ℂ) + σ R * I).im = σ R := by simp
+  have habs : |σ R| = R := hσ R (by linarith)
+  have hpim : ∀ p ∈ P, |p.im| < R := fun p hp ↦ by
+    have := Finset.single_le_sum (f := fun p : ℂ ↦ |p.im|) (fun _ _ ↦ abs_nonneg _) hp
+    linarith [le_max_right T 1]
+  have hdist : ∀ p ∈ P, R - |p.im| ≤ ‖(x : ℂ) + σ R * I - p‖ := by
+    intro p _
+    refine le_trans ?_ (abs_im_le_norm _)
+    rw [sub_im, him]
+    have := abs_sub_abs_le_abs_sub (σ R) p.im
+    rwa [habs] at this
+  have hmem : (x : ℂ) + σ R * I ∉ P := fun h ↦ by
+    have := hpim _ h
+    rw [him, habs] at this
+    exact lt_irrefl _ this
+  have hGx := hG _ (by rw [hre]; exact hx.1.le) (by rw [hre]; exact hx.2) hmem
+  rw [eq_sub_of_add_eq hGx.symm]
+  refine (norm_sub_le _ _).trans (add_le_add ?_ ?_)
+  · have := hdecay (x + σ R * I) (by rw [hre]; exact hx.1.le) (by rw [hre]; exact hx.2)
+      (by rw [him, habs]; linarith [le_max_left T 1])
+    rwa [him, ← sq_abs (σ R), habs] at this
+  · refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun p hp ↦ ?_)
+    rw [norm_div]
+    exact div_le_div_of_nonneg_left (norm_nonneg _) (sub_pos.2 (hpim p hp)) (hdist p hp)
+
+/-- Cauchy's theorem on the rectangles of height `R`: if the integrals over the horizontal sides
+tend to zero, the difference of the integrals over the vertical sides does too. -/
+private lemma tendsto_integral_vertical_sub {H : ℂ → ℂ} {c₁ c₂ : ℝ} (hc : c₁ ≤ c₂)
+    (hH : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → DifferentiableAt ℂ H z)
+    (hhor : ∀ σ : ℝ → ℝ, (∀ R, 0 ≤ R → |σ R| = R) →
+      Tendsto (fun R : ℝ ↦ ∫ x in c₁..c₂, H (x + σ R * I)) atTop (𝓝 0)) :
+    Tendsto (fun R : ℝ ↦ (∫ t in (-R)..R, H (c₂ + t * I))
+      - ∫ t in (-R)..R, H (c₁ + t * I)) atTop (𝓝 0) := by
+  have hrect : ∀ R : ℝ, (∫ x in c₁..c₂, H (x + (-R : ℝ) * I)) - (∫ x in c₁..c₂, H (x + R * I))
+      + I * ((∫ t in (-R)..R, H (c₂ + t * I)) - ∫ t in (-R)..R, H (c₁ + t * I)) = 0 := by
+    intro R
+    have := Complex.integral_boundary_rect_eq_zero_of_differentiableOn H
+      ((c₁ : ℂ) + (-R : ℝ) * I) ((c₂ : ℂ) + R * I) (by
+        intro z hz
+        have h := hz.1
+        simp only [add_re, ofReal_re, mul_re, I_re, mul_zero, ofReal_im, I_im, mul_one,
+          sub_self, add_zero, mem_preimage, uIcc_of_le hc, mem_Icc] at h
+        exact (hH z h.1 h.2).differentiableWithinAt)
+    simp only [add_re, ofReal_re, mul_re, I_re, mul_zero, ofReal_im, I_im, mul_one,
+      sub_self, add_zero, add_im, mul_im, zero_add, smul_eq_mul] at this
+    rw [mul_sub, ← add_sub_assoc]
+    exact this
+  have h := ((hhor (fun R ↦ -R) fun R hR ↦ by rw [abs_neg, abs_of_nonneg hR]).sub
+    (hhor (fun R ↦ R) fun R hR ↦ abs_of_nonneg hR)).const_mul I
+  rw [sub_zero, mul_zero] at h
+  refine h.congr fun R ↦ ?_
+  have := congrArg (I * ·) (hrect R)
+  simp only [mul_add, ← mul_assoc, I_mul_I, mul_zero, neg_one_mul] at this
+  linear_combination this
+
 /-- **Residue theorem in the strip** `c₁ < Re z < c₂`, for finitely many simple poles and a function
 that is `O(|Im z|⁻²)`: the difference of the integrals over the two sides. -/
 theorem integral_verticalLine_sub_integral_verticalLine {G H : ℂ → ℂ} {c₁ c₂ : ℝ} (hc : c₁ < c₂)
@@ -149,8 +268,6 @@ theorem integral_verticalLine_sub_integral_verticalLine {G H : ℂ → ℂ} {c�
     {C T : ℝ}
     (hdecay : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → T ≤ |z.im| → ‖G z‖ ≤ C / z.im ^ 2) :
     (∫ t : ℝ, G (c₂ + t * I)) - ∫ t : ℝ, G (c₁ + t * I) = 2 * Real.pi * ∑ p ∈ P, r p := by
-  set T₀ : ℝ := max T 1 + ∑ p ∈ P, |p.im|
-  have hsum0 : 0 ≤ ∑ p ∈ P, |p.im| := Finset.sum_nonneg fun _ _ ↦ abs_nonneg _
   have hside : ∀ c : ℝ, c₁ ≤ c → c ≤ c₂ → (∀ p ∈ P, p.re ≠ c) →
       Integrable (fun t : ℝ ↦ G (c + t * I)) ∧ ∀ R : ℝ,
         ∫ t in (-R)..R, H (c + t * I) = (∫ t in (-R)..R, G (c + t * I))
@@ -158,102 +275,16 @@ theorem integral_verticalLine_sub_integral_verticalLine {G H : ℂ → ℂ} {c�
     intro c hc1 hc2 hcP
     have hre : ∀ t : ℝ, ((c : ℂ) + t * I).re = c := fun t ↦ by simp
     have him : ∀ t : ℝ, ((c : ℂ) + t * I).im = t := fun t ↦ by simp
-    have hne : ∀ p ∈ P, ∀ t : ℝ, (c : ℂ) + t * I - p ≠ 0 := by
-      intro p hp t h
-      exact hcP p hp (by rw [← sub_eq_zero.1 h, hre])
-    have hcont : ∀ p ∈ P, Continuous fun t : ℝ ↦ ((c : ℂ) + t * I - p)⁻¹ :=
-      fun p hp ↦ Continuous.inv₀ (by fun_prop) (hne p hp)
-    have hHc : Continuous fun t : ℝ ↦ H (c + t * I) := by
-      refine continuous_iff_continuousAt.2 fun t ↦ ?_
-      exact (hH _ (by rwa [hre]) (by rwa [hre])).continuousAt.comp
-        (f := fun t : ℝ ↦ (c : ℂ) + t * I) (by fun_prop)
-    have hGeq : ∀ t : ℝ, G (c + t * I) = H (c + t * I)
-        + ∑ p ∈ P, r p * ((c : ℂ) + t * I - p)⁻¹ := by
-      intro t
-      rw [hG _ (by rwa [hre]) (by rwa [hre]) fun h ↦ hcP _ h (hre t)]
-      simp only [div_eq_mul_inv]
-    have hsumc : Continuous fun t : ℝ ↦ ∑ p ∈ P, r p * ((c : ℂ) + t * I - p)⁻¹ :=
-      continuous_finsetSum _ fun p hp ↦ continuous_const.mul (hcont p hp)
-    have hGc : Continuous fun t : ℝ ↦ G (c + t * I) := by
-      simp only [hGeq]; exact hHc.add hsumc
-    refine ⟨integrable_of_norm_le_div_sq hGc (C := C) (T := T) fun t ht ↦ ?_, fun R ↦ ?_⟩
-    · have := hdecay (c + t * I) (by rwa [hre]) (by rwa [hre]) (by rwa [him])
-      rwa [him] at this
-    · have hint : ∀ p ∈ P, IntervalIntegrable (fun t : ℝ ↦ r p * ((c : ℂ) + t * I - p)⁻¹)
-          volume (-R) R := fun p hp ↦ (continuous_const.mul (hcont p hp)).intervalIntegrable _ _
-      simp only [hGeq]
-      rw [intervalIntegral.integral_add (hHc.intervalIntegrable _ _)
-        (hsumc.intervalIntegrable _ _), intervalIntegral.integral_finsetSum hint]
-      simp only [intervalIntegral.integral_const_mul, add_sub_cancel_right]
+    refine integrable_and_integral_line_eq P r hcP
+      (fun t ↦ (hH _ (by rwa [hre]) (by rwa [hre])).continuousAt)
+      (fun t ↦ hG _ (by rwa [hre]) (by rwa [hre]) fun h ↦ hcP _ h (hre t))
+      (C := C) (T := T) fun t ht ↦ ?_
+    have := hdecay (c + t * I) (by rwa [hre]) (by rwa [hre]) (by rwa [him])
+    rwa [him] at this
   obtain ⟨hi1, he1⟩ := hside c₁ le_rfl hc.le fun p hp ↦ (hP p hp).1.ne'
   obtain ⟨hi2, he2⟩ := hside c₂ hc.le le_rfl fun p hp ↦ (hP p hp).2.ne
-  -- the horizontal sides tend to zero
-  have hhor : ∀ σ : ℝ → ℝ, (∀ R, 0 ≤ R → |σ R| = R) →
-      Tendsto (fun R : ℝ ↦ ∫ x in c₁..c₂, H (x + σ R * I)) atTop (𝓝 0) := by
-    intro σ hσ
-    have hbd : Tendsto (fun R : ℝ ↦ (C / R ^ 2 + ∑ p ∈ P, ‖r p‖ / (R - |p.im|)) * |c₂ - c₁|)
-        atTop (𝓝 0) := by
-      have h1 : Tendsto (fun R : ℝ ↦ C / R ^ 2) atTop (𝓝 0) :=
-        tendsto_const_nhds.div_atTop (tendsto_pow_atTop two_ne_zero)
-      have h2 : Tendsto (fun R : ℝ ↦ ∑ p ∈ P, ‖r p‖ / (R - |p.im|)) atTop
-          (𝓝 (∑ _p ∈ P, 0)) :=
-        tendsto_finsetSum _ fun p _ ↦ tendsto_const_nhds.div_atTop
-          (tendsto_atTop_add_const_right _ _ tendsto_id)
-      simpa using (h1.add h2).mul_const |c₂ - c₁|
-    refine squeeze_zero_norm' ?_ hbd
-    filter_upwards [eventually_ge_atTop T₀] with R hR
-    have hR1 : 1 ≤ R := by linarith [le_max_right T 1]
-    refine intervalIntegral.norm_integral_le_of_norm_le_const fun x hx ↦ ?_
-    rw [uIoc_of_le hc.le] at hx
-    have hre : ((x : ℂ) + σ R * I).re = x := by simp
-    have him : ((x : ℂ) + σ R * I).im = σ R := by simp
-    have habs : |σ R| = R := hσ R (by linarith)
-    have hpim : ∀ p ∈ P, |p.im| < R := fun p hp ↦ by
-      have := Finset.single_le_sum (f := fun p : ℂ ↦ |p.im|) (fun _ _ ↦ abs_nonneg _) hp
-      linarith [le_max_right T 1]
-    have hdist : ∀ p ∈ P, R - |p.im| ≤ ‖(x : ℂ) + σ R * I - p‖ := by
-      intro p _
-      refine le_trans ?_ (abs_im_le_norm _)
-      rw [sub_im, him]
-      have := abs_sub_abs_le_abs_sub (σ R) p.im
-      rwa [habs] at this
-    have hmem : (x : ℂ) + σ R * I ∉ P := fun h ↦ by
-      have := hpim _ h
-      rw [him, habs] at this
-      exact lt_irrefl _ this
-    have hGx := hG _ (by rw [hre]; exact hx.1.le) (by rw [hre]; exact hx.2) hmem
-    rw [eq_sub_of_add_eq hGx.symm]
-    refine (norm_sub_le _ _).trans (add_le_add ?_ ?_)
-    · have := hdecay (x + σ R * I) (by rw [hre]; exact hx.1.le) (by rw [hre]; exact hx.2)
-        (by rw [him, habs]; linarith [le_max_left T 1])
-      rwa [him, ← sq_abs (σ R), habs] at this
-    · refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun p hp ↦ ?_)
-      rw [norm_div]
-      exact div_le_div_of_nonneg_left (norm_nonneg _) (sub_pos.2 (hpim p hp)) (hdist p hp)
-  -- the rectangle
-  have hrect : ∀ R : ℝ, (∫ x in c₁..c₂, H (x + (-R : ℝ) * I)) - (∫ x in c₁..c₂, H (x + R * I))
-      + I * ((∫ t in (-R)..R, H (c₂ + t * I)) - ∫ t in (-R)..R, H (c₁ + t * I)) = 0 := by
-    intro R
-    have := Complex.integral_boundary_rect_eq_zero_of_differentiableOn H
-      ((c₁ : ℂ) + (-R : ℝ) * I) ((c₂ : ℂ) + R * I) (by
-        intro z hz
-        have h := hz.1
-        simp only [add_re, ofReal_re, mul_re, I_re, mul_zero, ofReal_im, I_im, mul_one,
-          sub_self, add_zero, mem_preimage, uIcc_of_le hc.le, mem_Icc] at h
-        exact (hH z h.1 h.2).differentiableWithinAt)
-    simp only [add_re, ofReal_re, mul_re, I_re, mul_zero, ofReal_im, I_im, mul_one,
-      sub_self, add_zero, add_im, mul_im, zero_add, smul_eq_mul] at this
-    rw [mul_sub, ← add_sub_assoc]
-    exact this
-  have hlim0 : Tendsto (fun R : ℝ ↦ (∫ t in (-R)..R, H (c₂ + t * I))
-      - ∫ t in (-R)..R, H (c₁ + t * I)) atTop (𝓝 0) := by
-    have h := ((hhor (fun R ↦ -R) fun R hR ↦ by rw [abs_neg, abs_of_nonneg hR]).sub
-      (hhor (fun R ↦ R) fun R hR ↦ abs_of_nonneg hR)).const_mul I
-    rw [sub_zero, mul_zero] at h
-    refine h.congr fun R ↦ ?_
-    have := congrArg (I * ·) (hrect R)
-    simp only [mul_add, ← mul_assoc, I_mul_I, mul_zero, neg_one_mul] at this
-    linear_combination this
+  have hlim0 := tendsto_integral_vertical_sub hc.le hH
+    (tendsto_integral_horizontal hc P r hG hdecay)
   have hlim : Tendsto (fun R : ℝ ↦ (∫ t in (-R)..R, H (c₂ + t * I))
       - ∫ t in (-R)..R, H (c₁ + t * I)) atTop
       (𝓝 ((∫ t : ℝ, G (c₂ + t * I)) - (∫ t : ℝ, G (c₁ + t * I))
@@ -345,30 +376,20 @@ theorem integral_verticalLine_sub_integral_verticalLine_of_tendsto {G : ℂ → 
 def lineCauchy (q : ℂ → ℂ) (c : ℝ) (z : ℂ) : ℂ :=
   q z / (2 * Real.pi) * ∫ t : ℝ, 1 / (q (c + t * I) * (c + t * I - z))
 
-/-- The integral of `e^{-b|t|}` over the line. -/
-private theorem integral_exp_neg_mul_abs {b : ℝ} (hb : 0 < b) :
-    ∫ t : ℝ, Real.exp (-b * |t|) = 2 / b := by
-  rw [integral_comp_abs (f := fun t ↦ Real.exp (-b * t)),
-    integral_exp_mul_Ioi (neg_lt_zero.2 hb), mul_zero, Real.exp_zero, neg_div_neg_eq]
-  ring
-
-private theorem integrable_exp_neg_mul_abs {b : ℝ} (hb : 0 < b) :
-    Integrable fun t : ℝ ↦ Real.exp (-b * |t|) :=
-  Integrable.of_integral_ne_zero (by rw [integral_exp_neg_mul_abs hb]; positivity)
-
 /-- The lower bound for `q` on a line, as an upper bound for `1 / q`. -/
 private theorem norm_inv_le_of_exp_le {w : ℂ} {A b s : ℝ} (h : Real.exp (b * s) ≤ A * ‖w‖) :
-    w ≠ 0 ∧ 0 < A ∧ ‖w⁻¹‖ ≤ A * Real.exp (-b * s) := by
+    w ≠ 0 ∧ 0 < A ∧ ‖w⁻¹‖ ≤ A * Real.exp (-(b * s)) := by
   have hpos := (Real.exp_pos (b * s)).trans_le h
   have hw : w ≠ 0 := by
     rintro rfl
     simp at hpos
   have hw' : 0 < ‖w‖ := norm_pos_iff.2 hw
   refine ⟨hw, pos_of_mul_pos_left hpos hw'.le, ?_⟩
-  rw [norm_inv, neg_mul, Real.exp_neg, ← div_eq_mul_inv, le_div_iff₀ (Real.exp_pos _),
+  rw [norm_inv, Real.exp_neg, ← div_eq_mul_inv, le_div_iff₀ (Real.exp_pos _),
     inv_mul_le_iff₀ hw', mul_comm _ A]
   exact h
 
+/-- A point of the line `Re = c` is at distance at least `|Re z - c|` from `z`. -/
 private theorem abs_re_sub_le_norm (c t : ℝ) (z : ℂ) : |z.re - c| ≤ ‖(c : ℂ) + t * I - z‖ := by
   refine le_trans (le_of_eq ?_) (abs_re_le_norm _)
   simp [abs_sub_comm]
@@ -403,15 +424,15 @@ private theorem differentiableAt_lineCauchy {q : ℂ → ℂ} (hq : Differentiab
     Continuous.inv₀ (hqc.mul (by fun_prop)) fun t ↦
       mul_ne_zero (norm_inv_le_of_exp_le (hlow t)).1 (pow_ne_zero _ (hne z hz t))
   have hbound : ∀ z ∈ Metric.ball z₀ d, ∀ n : ℕ, ∀ t : ℝ,
-      ‖(q (c + t * I) * (c + t * I - z) ^ n)⁻¹‖ ≤ A * Real.exp (-b * |t|) / d ^ n :=
+      ‖(q (c + t * I) * (c + t * I - z) ^ n)⁻¹‖ ≤ A * Real.exp (-(b * |t|)) / d ^ n :=
     fun z hz n t ↦ norm_inv_mul_pow_le (norm_inv_le_of_exp_le (hlow t)).2.2 hd0 (hdist z hz t) n
-  have hint : ∀ n : ℕ, Integrable fun t : ℝ ↦ A * Real.exp (-b * |t|) / d ^ n := fun n ↦
-    ((integrable_exp_neg_mul_abs hb).const_mul A).div_const _
+  have hint : ∀ n : ℕ, Integrable fun t : ℝ ↦ A * Real.exp (-(b * |t|)) / d ^ n := fun n ↦
+    ((TauCeti.integrable_exp_neg_mul_abs hb).const_mul A).div_const _
   have hz₀mem : z₀ ∈ Metric.ball z₀ d := Metric.mem_ball_self hd0
   have key := (hasDerivAt_integral_of_dominated_loc_of_deriv_le (μ := volume)
     (F := fun (z : ℂ) (t : ℝ) ↦ (q (c + t * I) * (c + t * I - z) ^ 1)⁻¹)
     (F' := fun (z : ℂ) (t : ℝ) ↦ (q (c + t * I) * (c + t * I - z) ^ 2)⁻¹)
-    (bound := fun t ↦ A * Real.exp (-b * |t|) / d ^ 2) (x₀ := z₀)
+    (bound := fun t ↦ A * Real.exp (-(b * |t|)) / d ^ 2) (x₀ := z₀)
     (Metric.ball_mem_nhds z₀ hd0)
     (by
       filter_upwards [Metric.ball_mem_nhds z₀ hd0] with z hz
@@ -453,10 +474,10 @@ private theorem lineCauchy_add_ite_eq {q : ℂ → ℂ} (hq : Differentiable ℂ
       rw [sub_im]
       linarith [abs_sub_abs_le_abs_sub w.im z.im]
     have hwim : 0 < |w.im| := by linarith [abs_nonneg z.im]
-    have hexp : Real.exp (-b * |w.im|) ≤ 2 / b ^ 2 / w.im ^ 2 := by
+    have hexp : Real.exp (-(b * |w.im|)) ≤ 2 / b ^ 2 / w.im ^ 2 := by
       have h := Real.quadratic_le_exp_of_nonneg (mul_nonneg hb.le (abs_nonneg w.im))
       have hbw : 0 < b * |w.im| := mul_pos hb hwim
-      rw [neg_mul, Real.exp_neg, ← sq_abs w.im, div_div, ← mul_pow, ← inv_div]
+      rw [Real.exp_neg, ← sq_abs w.im, div_div, ← mul_pow, ← inv_div]
       refine inv_anti₀ (by positivity) ?_
       linarith
     have := norm_inv_mul_pow_le hinv one_pos hw 1
@@ -556,8 +577,8 @@ theorem norm_lineCauchy_le {q : ℂ → ℂ} {c A b : ℝ} (hb : 0 < b)
   have hA := (norm_inv_le_of_exp_le (hlow 0)).2.1
   have hd : 0 < |z.re - c| := abs_pos.2 (sub_ne_zero.2 hz)
   have hint : ‖∫ t : ℝ, 1 / (q (c + t * I) * (c + t * I - z))‖ ≤ A / |z.re - c| * (2 / b) := by
-    rw [← integral_exp_neg_mul_abs hb, ← integral_const_mul]
-    refine norm_integral_le_of_norm_le ((integrable_exp_neg_mul_abs hb).const_mul _)
+    rw [← TauCeti.integral_exp_neg_mul_abs hb, ← integral_const_mul]
+    refine norm_integral_le_of_norm_le ((TauCeti.integrable_exp_neg_mul_abs hb).const_mul _)
       (Eventually.of_forall fun t ↦ ?_)
     have := norm_inv_mul_pow_le (norm_inv_le_of_exp_le (hlow t)).2.2 hd
       (abs_re_sub_le_norm c t z) 1

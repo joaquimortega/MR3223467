@@ -15,3 +15,6 @@ Dependencies: Mathlib (`Complex.integral_boundary_rect_eq_zero_of_differentiable
 ## Implementation notes
 * All statements proved as in the blueprint. The limit of `∫_{-T}^{T} dt/(c + it - p)` is computed with the complex primitive `arctan((t-β)/u) - (i/2) log(u² + (t-β)²)`.
 * Step 3 is split into the private lemmas `differentiableAt_lineCauchy` and `lineCauchy_add_ite_eq`.
+* Step 1 is split into `integrable_and_integral_line_eq` (vertical sides), `tendsto_integral_horizontal` (horizontal
+  sides) and `tendsto_integral_vertical_sub` (Cauchy's theorem on the rectangles).
+* The integral of `e^{-b|t|}` is `TauCeti.integral_exp_neg_mul_abs`.

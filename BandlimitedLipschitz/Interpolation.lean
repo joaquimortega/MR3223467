@@ -47,54 +47,69 @@ private theorem two_lt_encard_iff_exists {s : Set ℝ} :
       simp [insert_subset_iff, ha, hb, hc]
     exact lt_of_lt_of_le (by rw [h3]; decide) (encard_le_encard hsub)
 
-/-- **The interpolation constant** (p. 309): an interpolating sequence is interpolating with a
-constant. -/
-theorem IsInterpolating.exists_interpWith (hτ : 0 ≤ τ) (h : IsInterpolating τ Λ) :
-    ∃ K : ℝ, 0 ≤ K ∧ InterpWith τ Λ K := by
-  rcases Λ.eq_empty_or_nonempty with rfl | ⟨x₀, hx₀⟩
-  · refine ⟨0, le_rfl, fun a M _ _ ↦ ⟨fun _ ↦ 0, memLip_const hτ 0, by simp, fun x ↦ by simp⟩⟩
-  set X : Set (Λ → ℂ) := {a | a ⟨x₀, hx₀⟩ = 0 ∧ ∀ x y : Λ, ‖a x - a y‖ ≤ |(x : ℝ) - y|}
-    with hXdef
-  have hXc : IsCompact X := by
-    have hsub : X ⊆ Set.pi univ fun x : Λ ↦ Metric.closedBall (0 : ℂ) |(x : ℝ) - x₀| := by
-      intro a ha x _
-      simpa [ha.1] using ha.2 x ⟨x₀, hx₀⟩
-    refine (isCompact_univ_pi fun x : Λ ↦ isCompact_closedBall _ _).of_isClosed_subset ?_ hsub
-    have : X = {a | a ⟨x₀, hx₀⟩ = 0} ∩ ⋂ x : Λ, ⋂ y : Λ, {a | ‖a x - a y‖ ≤ |(x : ℝ) - y|} := by
-      ext a
-      simp [hXdef]
-    rw [this]
-    refine (isClosed_eq (continuous_apply _) continuous_const).inter
-      (isClosed_iInter fun x ↦ isClosed_iInter fun y ↦ ?_)
-    exact isClosed_le ((continuous_apply x).sub (continuous_apply y)).norm continuous_const
-  have : CompactSpace X := isCompact_iff_compactSpace.mp hXc
-  have : Nonempty X := ⟨⟨0, rfl, fun x y ↦ by simp⟩⟩
-  let Sol (n : ℕ) (a : X) (F : ℂ → ℂ) : Prop :=
-    MemLip τ F ∧ (∀ x : Λ, F x = a.val x) ∧ ∀ x : ℝ, ‖deriv F x‖ ≤ n
-  set E : ℕ → Set X := fun n ↦ {a | ∃ F, Sol n a F}
-  have hclosed : ∀ n, IsClosed (E n) := by
-    intro n
-    refine isClosed_of_closure_subset fun a ha ↦ ?_
-    obtain ⟨𝒰, hmem, hle⟩ := mem_closure_iff_ultrafilter.mp ha
-    have hch : ∀ i : X, ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x : ℝ, ‖deriv F x‖ ≤ n) ∧
-        ‖F 0‖ ≤ n * |x₀| ∧ (i ∈ E n → ∀ x : Λ, F x = i.val x) := by
-      intro i
-      by_cases hi : i ∈ E n
-      · obtain ⟨F, hF, hFa, hFd⟩ := hi
-        refine ⟨F, hF, hFd, ?_, fun _ ↦ hFa⟩
-        have h0 : F x₀ = 0 := (hFa ⟨x₀, hx₀⟩).trans i.property.1
-        simpa [h0] using hF.norm_sub_le hFd 0 x₀
-      · refine ⟨fun _ ↦ 0, memLip_const hτ 0, fun x ↦ by simp, by simpa using by positivity, fun h ↦
-          absurd h hi⟩
-    choose F hF hFd hF0 hFa using hch
-    obtain ⟨G, hG, hGd, hlim, -⟩ := MemLip.exists_tendstoLocallyUniformly 𝒰 hτ hF hFd hF0
-    refine ⟨G, hG, fun x ↦ ?_, hGd⟩
-    refine tendsto_nhds_unique
-      ((hlim.tendstoLocallyUniformlyOn (s := univ)).tendsto_at (mem_univ (x : ℝ))) ?_
-    have h1 : Tendsto (fun i : X ↦ i.val x) (𝒰 : Filter X) (𝓝 (a.val x)) :=
-      (((continuous_apply x).comp continuous_subtypeVal).tendsto a).mono_left hle
-    refine h1.congr' ?_
-    filter_upwards [hmem] with i hi using (hFa i hi x).symm
+/-! ### The interpolation constant (p. 309) -/
+
+/-- The data of the Baire argument: the functions on `Λ` with Lipschitz constant `1` that vanish
+at `x₀`. -/
+private def lipData (x₀ : Λ) : Set (Λ → ℂ) :=
+  {a | a x₀ = 0 ∧ ∀ x y : Λ, ‖a x - a y‖ ≤ |(x : ℝ) - y|}
+
+/-- The data `a` on `Λ` have a solution in `B¹_τ` with `|F'| ≤ K` on `ℝ`. -/
+private def HasSol (τ K : ℝ) (a : Λ → ℂ) : Prop :=
+  ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x : Λ, F x = a x) ∧ ∀ x : ℝ, ‖deriv F x‖ ≤ K
+
+/-- Data of `lipData x₀` grow at most like the distance to `x₀`. -/
+private lemma norm_le_of_mem_lipData {x₀ : Λ} {a : Λ → ℂ} (ha : a ∈ lipData x₀) (x : Λ) :
+    ‖a x‖ ≤ |(x : ℝ) - x₀| := by
+  simpa [ha.1] using ha.2 x x₀
+
+/-- The set of normalized data is compact in the product topology. -/
+private lemma isCompact_lipData (x₀ : Λ) : IsCompact (lipData x₀) := by
+  have hsub : lipData x₀ ⊆ Set.pi univ fun x : Λ ↦ Metric.closedBall (0 : ℂ) |(x : ℝ) - x₀| :=
+    fun a ha x _ ↦ by simpa using norm_le_of_mem_lipData ha x
+  refine (isCompact_univ_pi fun x : Λ ↦ isCompact_closedBall _ _).of_isClosed_subset ?_ hsub
+  have : lipData x₀ =
+      {a | a x₀ = 0} ∩ ⋂ x : Λ, ⋂ y : Λ, {a | ‖a x - a y‖ ≤ |(x : ℝ) - y|} := by
+    ext a
+    simp [lipData]
+  rw [this]
+  refine (isClosed_eq (continuous_apply _) continuous_const).inter
+    (isClosed_iInter fun x ↦ isClosed_iInter fun y ↦ ?_)
+  exact isClosed_le ((continuous_apply x).sub (continuous_apply y)).norm continuous_const
+
+/-- The data that have a solution with constant `n` form a closed set, by normal families. -/
+private lemma isClosed_setOf_hasSol (hτ : 0 ≤ τ) (x₀ : Λ) (n : ℕ) :
+    IsClosed {a : lipData x₀ | HasSol τ n a.val} := by
+  refine isClosed_of_closure_subset fun a ha ↦ ?_
+  obtain ⟨𝒰, hmem, hle⟩ := mem_closure_iff_ultrafilter.mp ha
+  have hch : ∀ i : lipData x₀, ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ x : ℝ, ‖deriv F x‖ ≤ n) ∧
+      ‖F 0‖ ≤ n * |(x₀ : ℝ)| ∧ (HasSol τ n i.val → ∀ x : Λ, F x = i.val x) := by
+    intro i
+    by_cases hi : HasSol τ n i.val
+    · obtain ⟨F, hF, hFa, hFd⟩ := hi
+      refine ⟨F, hF, hFd, ?_, fun _ ↦ hFa⟩
+      have h0 : F (x₀ : ℝ) = 0 := (hFa x₀).trans i.property.1
+      simpa [h0] using hF.norm_sub_le hFd 0 x₀
+    · exact ⟨fun _ ↦ 0, memLip_const hτ 0, fun x ↦ by simp, by simpa using by positivity,
+        fun h ↦ absurd h hi⟩
+  choose F hF hFd hF0 hFa using hch
+  obtain ⟨G, hG, hGd, hlim, -⟩ := MemLip.exists_tendstoLocallyUniformly 𝒰 hτ hF hFd hF0
+  refine ⟨G, hG, fun x ↦ ?_, hGd⟩
+  refine tendsto_nhds_unique
+    ((hlim.tendstoLocallyUniformlyOn (s := univ)).tendsto_at (mem_univ (x : ℂ))) ?_
+  have h1 : Tendsto (fun i : lipData x₀ ↦ i.val x) (𝒰 : Filter (lipData x₀)) (𝓝 (a.val x)) :=
+    (((continuous_apply x).comp continuous_subtypeVal).tendsto a).mono_left hle
+  refine h1.congr' ?_
+  filter_upwards [hmem] with i hi using (hFa i hi x).symm
+
+/-- The Baire category step: for some `n`, all normalized data near some solvable data `a₀` on a
+finite set have a solution with constant `n`. -/
+private lemma exists_nhds_hasSol (hτ : 0 ≤ τ) (h : IsInterpolating τ Λ) (x₀ : Λ) :
+    ∃ (n : ℕ) (a₀ : Λ → ℂ), a₀ ∈ lipData x₀ ∧ HasSol τ n a₀ ∧ ∃ (S : Finset Λ) (r : ℝ),
+      0 < r ∧ ∀ c ∈ lipData x₀, (∀ x ∈ S, ‖c x - a₀ x‖ < r) → HasSol τ n c := by
+  have : CompactSpace (lipData x₀) := isCompact_iff_compactSpace.mp (isCompact_lipData x₀)
+  have : Nonempty (lipData x₀) := ⟨⟨0, rfl, fun x y ↦ by simp⟩⟩
+  set E : ℕ → Set (lipData x₀) := fun n ↦ {a | HasSol τ n a.val}
   have hunion : ⋃ n, E n = univ := by
     refine eq_univ_of_forall fun a ↦ mem_iUnion.mpr ?_
     set b : ℝ → ℂ := Function.extend Subtype.val a.val 0
@@ -109,21 +124,31 @@ theorem IsInterpolating.exists_interpWith (hτ : 0 ≤ τ) (h : IsInterpolating 
     refine ⟨n, F, hF, fun x ↦ (hFa x x.property).trans (hbx x), ?_⟩
     refine (lipNorm_le_ofReal_iff n.cast_nonneg).mp ?_
     exact (ENNReal.ofReal_toReal hF.lipNorm_ne_top).symm.le.trans (ENNReal.ofReal_le_ofReal hn)
-  obtain ⟨n, a₀, ha₀⟩ := nonempty_interior_of_iUnion_of_closed hclosed hunion
+  obtain ⟨n, a₀, ha₀⟩ :=
+    nonempty_interior_of_iUnion_of_closed (isClosed_setOf_hasSol hτ x₀) hunion
   obtain ⟨U, hUo, hU⟩ := isOpen_induced_iff.mp (isOpen_interior (s := E n))
   have ha₀U : a₀.val ∈ U := by
     rw [← hU] at ha₀
     exact ha₀
   obtain ⟨S, u, hu, hSu⟩ := isOpen_pi_iff.mp hUo a₀.val ha₀U
-  have hr : ∃ r : ℝ, 0 < r ∧ ∀ x ∈ S, Metric.ball (a₀.val x) r ⊆ u x := by
-    have : ∀ x ∈ S, ∀ᶠ r : ℝ in 𝓝[>] 0, Metric.ball (a₀.val x) r ⊆ u x := by
-      intro x hx
-      obtain ⟨r, hr, hru⟩ := Metric.isOpen_iff.mp (hu x hx).1 _ (hu x hx).2
-      filter_upwards [Ioo_mem_nhdsGT hr] with s hs
-      exact (Metric.ball_subset_ball hs.2.le).trans hru
-    obtain ⟨r, hr, hr0⟩ := (((eventually_all_finset S).mpr this).and self_mem_nhdsWithin).exists
-    exact ⟨r, hr0, hr⟩
-  obtain ⟨r, hr0, hru⟩ := hr
+  have : ∀ x ∈ S, ∀ᶠ r : ℝ in 𝓝[>] 0, Metric.ball (a₀.val x) r ⊆ u x := by
+    intro x hx
+    obtain ⟨r, hr, hru⟩ := Metric.isOpen_iff.mp (hu x hx).1 _ (hu x hx).2
+    filter_upwards [Ioo_mem_nhdsGT hr] with s hs
+    exact (Metric.ball_subset_ball hs.2.le).trans hru
+  obtain ⟨r, hr, hr0⟩ := (((eventually_all_finset S).mpr this).and self_mem_nhdsWithin).exists
+  refine ⟨n, a₀.val, a₀.property, interior_subset (s := E n) ha₀, S, r, hr0, fun c hc hcS ↦ ?_⟩
+  refine interior_subset (s := E n) (show (⟨c, hc⟩ : lipData x₀) ∈ interior (E n) from ?_)
+  rw [← hU]
+  refine hSu fun x hx ↦ hr x hx ?_
+  rw [Metric.mem_ball, dist_eq_norm]
+  exact hcS x hx
+
+/-- All normalized data have a solution with one constant: `b` is an affine combination of `a₀` and
+of data near `a₀`. -/
+private lemma exists_forall_hasSol (hτ : 0 ≤ τ) (h : IsInterpolating τ Λ) (x₀ : Λ) :
+    ∃ K : ℝ, 0 ≤ K ∧ ∀ b ∈ lipData x₀, HasSol τ K b := by
+  obtain ⟨n, a₀, ha₀, ⟨F₀, hF₀, hF₀a, hF₀d⟩, S, r, hr0, hS⟩ := exists_nhds_hasSol hτ h x₀
   set D : ℝ := 1 + ∑ x ∈ S, |(x : ℝ) - x₀|
   have hD0 : 0 < D := by positivity
   set t : ℝ := min 1 (r / (4 * D))
@@ -132,59 +157,56 @@ theorem IsInterpolating.exists_interpWith (hτ : 0 ≤ τ) (h : IsInterpolating 
   have htr : t * (2 * D) < r := by
     have h1 : t * (4 * D) ≤ r := (le_div_iff₀ (by positivity)).mp (min_le_right _ _)
     nlinarith [mul_pos ht0 hD0]
-  have ha₀E : a₀ ∈ E n := interior_subset ha₀
-  obtain ⟨F₀, hF₀, hF₀a, hF₀d⟩ := ha₀E
   set K : ℝ := 2 * n / t with hK
-  have hK0 : 0 ≤ K := by positivity
-  have hsol : ∀ b : X, ∃ F, MemLip τ F ∧ (∀ x : Λ, F x = b.val x) ∧ ∀ x : ℝ, ‖deriv F x‖ ≤ K := by
-    intro b
-    set c : Λ → ℂ := fun x ↦ (1 - t : ℝ) * a₀.val x + (t : ℝ) * b.val x with hc
-    have hcX : c ∈ X := by
-      refine ⟨by simp [hc, a₀.property.1, b.property.1], fun x y ↦ ?_⟩
-      have e : c x - c y = (1 - t : ℝ) * (a₀.val x - a₀.val y) + (t : ℝ) * (b.val x - b.val y) := by
-        simp only [c]
-        ring
-      rw [e]
-      refine (norm_add_le _ _).trans ?_
-      rw [norm_mul, norm_mul, Complex.norm_of_nonneg (sub_nonneg.mpr ht1),
-        Complex.norm_of_nonneg ht0.le]
-      nlinarith [mul_le_mul_of_nonneg_left (a₀.property.2 x y) (sub_nonneg.mpr ht1),
-        mul_le_mul_of_nonneg_left (b.property.2 x y) ht0.le]
-    have hcE : (⟨c, hcX⟩ : X) ∈ E n := by
-      refine interior_subset (s := E n) ?_
-      rw [← hU]
-      refine hSu fun x hx ↦ hru x hx ?_
-      rw [Metric.mem_ball, dist_eq_norm]
-      have e : c x - a₀.val x = (t : ℝ) * (b.val x - a₀.val x) := by
-        simp only [c]
-        push_cast
-        ring
-      rw [e, norm_mul, Complex.norm_of_nonneg ht0.le]
-      refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ ht0.le) htr
-      have h1 : ‖b.val x‖ ≤ |(x : ℝ) - x₀| := by simpa [b.property.1] using b.property.2 x ⟨x₀, hx₀⟩
-      have h2 : ‖a₀.val x‖ ≤ |(x : ℝ) - x₀| := by
-        simpa [a₀.property.1] using a₀.property.2 x ⟨x₀, hx₀⟩
-      have h3 : |(x : ℝ) - x₀| ≤ D := by
-        have := Finset.single_le_sum (f := fun y : Λ ↦ |(y : ℝ) - x₀|)
-          (fun _ _ ↦ abs_nonneg _) hx
-        linarith
-      linarith [norm_sub_le (b.val x) (a₀.val x)]
-    obtain ⟨F₁, hF₁, hF₁a, hF₁d⟩ := hcE
-    have htc : (t : ℂ) ≠ 0 := by exact_mod_cast ht0.ne'
-    obtain ⟨hm, hd⟩ := memLip_affine_comb hτ hF₁ hF₀ (t : ℂ)⁻¹ (-((t : ℂ)⁻¹ * (1 - t : ℝ))) 0
-    refine ⟨_, hm, fun x ↦ ?_, fun x ↦ ?_⟩
-    · simp only [hF₁a, hF₀a, hc]
-      field_simp
+  refine ⟨K, by positivity, fun b hb ↦ ?_⟩
+  set c : Λ → ℂ := fun x ↦ (1 - t : ℝ) * a₀ x + (t : ℝ) * b x with hc
+  have hcX : c ∈ lipData x₀ := by
+    refine ⟨by simp [hc, ha₀.1, hb.1], fun x y ↦ ?_⟩
+    have e : c x - c y = (1 - t : ℝ) * (a₀ x - a₀ y) + (t : ℝ) * (b x - b y) := by
+      simp only [c]
       ring
-    · rw [hd]
-      have e : (t : ℂ)⁻¹ * deriv F₁ x + -((t : ℂ)⁻¹ * (1 - t : ℝ)) * deriv F₀ x
-          = (t : ℂ)⁻¹ * (deriv F₁ x - (1 - t : ℝ) * deriv F₀ x) := by ring
-      rw [e, norm_mul, norm_inv, Complex.norm_of_nonneg ht0.le, hK, div_eq_inv_mul]
-      refine mul_le_mul_of_nonneg_left ?_ (inv_nonneg.mpr ht0.le)
-      refine (norm_sub_le _ _).trans ?_
-      rw [norm_mul, Complex.norm_of_nonneg (sub_nonneg.mpr ht1), two_mul]
-      refine add_le_add (hF₁d x) ?_
-      exact (mul_le_of_le_one_left (norm_nonneg _) (by linarith)).trans (hF₀d x)
+    rw [e]
+    refine (norm_add_le _ _).trans ?_
+    rw [norm_mul, norm_mul, Complex.norm_of_nonneg (sub_nonneg.mpr ht1),
+      Complex.norm_of_nonneg ht0.le]
+    nlinarith [mul_le_mul_of_nonneg_left (ha₀.2 x y) (sub_nonneg.mpr ht1),
+      mul_le_mul_of_nonneg_left (hb.2 x y) ht0.le]
+  obtain ⟨F₁, hF₁, hF₁a, hF₁d⟩ : HasSol τ n c := by
+    refine hS c hcX fun x hx ↦ ?_
+    have e : c x - a₀ x = (t : ℝ) * (b x - a₀ x) := by
+      simp only [c]
+      push_cast
+      ring
+    rw [e, norm_mul, Complex.norm_of_nonneg ht0.le]
+    refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left ?_ ht0.le) htr
+    have h3 : |(x : ℝ) - x₀| ≤ D := by
+      have := Finset.single_le_sum (f := fun y : Λ ↦ |(y : ℝ) - x₀|)
+        (fun _ _ ↦ abs_nonneg _) hx
+      linarith
+    linarith [norm_sub_le (b x) (a₀ x), norm_le_of_mem_lipData hb x, norm_le_of_mem_lipData ha₀ x]
+  have htc : (t : ℂ) ≠ 0 := by exact_mod_cast ht0.ne'
+  obtain ⟨hm, hd⟩ := memLip_affine_comb hτ hF₁ hF₀ (t : ℂ)⁻¹ (-((t : ℂ)⁻¹ * (1 - t : ℝ))) 0
+  refine ⟨_, hm, fun x ↦ ?_, fun x ↦ ?_⟩
+  · simp only [hF₁a, hF₀a, hc]
+    field_simp
+    ring
+  · rw [hd]
+    have e : (t : ℂ)⁻¹ * deriv F₁ x + -((t : ℂ)⁻¹ * (1 - t : ℝ)) * deriv F₀ x
+        = (t : ℂ)⁻¹ * (deriv F₁ x - (1 - t : ℝ) * deriv F₀ x) := by ring
+    rw [e, norm_mul, norm_inv, Complex.norm_of_nonneg ht0.le, hK, div_eq_inv_mul]
+    refine mul_le_mul_of_nonneg_left ?_ (inv_nonneg.mpr ht0.le)
+    refine (norm_sub_le _ _).trans ?_
+    rw [norm_mul, Complex.norm_of_nonneg (sub_nonneg.mpr ht1), two_mul]
+    refine add_le_add (hF₁d x) ?_
+    exact (mul_le_of_le_one_left (norm_nonneg _) (by linarith)).trans (hF₀d x)
+
+/-- **The interpolation constant** (p. 309): an interpolating sequence is interpolating with a
+constant. -/
+theorem IsInterpolating.exists_interpWith (hτ : 0 ≤ τ) (h : IsInterpolating τ Λ) :
+    ∃ K : ℝ, 0 ≤ K ∧ InterpWith τ Λ K := by
+  rcases Λ.eq_empty_or_nonempty with rfl | ⟨x₀, hx₀⟩
+  · exact ⟨0, le_rfl, fun a M _ _ ↦ ⟨fun _ ↦ 0, memLip_const hτ 0, by simp, fun x ↦ by simp⟩⟩
+  obtain ⟨K, hK0, hsol⟩ := exists_forall_hasSol hτ h ⟨x₀, hx₀⟩
   refine ⟨K, hK0, fun a M hM ha ↦ ?_⟩
   rcases hM.eq_or_lt with rfl | hM0
   · refine ⟨fun _ ↦ a x₀, memLip_const hτ _, fun x hx ↦ ?_, fun x ↦ by simp⟩
@@ -192,16 +214,13 @@ theorem IsInterpolating.exists_interpWith (hτ : 0 ≤ τ) (h : IsInterpolating 
     rw [zero_mul, norm_le_zero_iff, sub_eq_zero] at this
     exact this.symm
   have hMc : (M : ℂ) ≠ 0 := by exact_mod_cast hM0.ne'
-  set b : X := ⟨fun x ↦ (a x - a x₀) / M, by simp, fun x y ↦ by
+  obtain ⟨F, hF, hFa, hFd⟩ := hsol (fun x ↦ (a x - a x₀) / M) ⟨by simp, fun x y ↦ by
     rw [div_sub_div_same, sub_sub_sub_cancel_right, norm_div, Complex.norm_of_nonneg hM,
       div_le_iff₀ hM0, mul_comm]
     exact ha x x.property y y.property⟩
-  obtain ⟨F, hF, hFa, hFd⟩ := hsol b
   obtain ⟨hm, hd⟩ := memLip_affine_comb hτ hF hF (M : ℂ) 0 (a x₀)
   refine ⟨_, hm, fun x hx ↦ ?_, fun x ↦ ?_⟩
-  · have := hFa ⟨x, hx⟩
-    simp only [b] at this
-    simp only [this]
+  · simp only [hFa ⟨x, hx⟩]
     field_simp
     ring
   · rw [hd, zero_mul, add_zero, norm_mul, Complex.norm_of_nonneg hM, mul_comm K]
@@ -259,6 +278,7 @@ theorem interpConst_le_ofReal_iff (hτ : 0 ≤ τ) (hK : 0 ≤ K) :
     have := (lipNorm_le_ofReal_iff (mul_nonneg hK hM)).mpr hFd
     rwa [ENNReal.ofReal_mul hK, ENNReal.ofReal_toReal ha] at this
 
+/-- A sequence is interpolating if and only if its interpolation constant is finite. -/
 theorem isInterpolating_iff_interpConst_ne_top (hτ : 0 ≤ τ) :
     IsInterpolating τ Λ ↔ interpConst τ Λ ≠ ∞ := by
   constructor
@@ -425,19 +445,42 @@ def shiftSecond (Λ : Set ℝ) (η ε : ℝ) : Set ℝ :=
   (Λ \ secondPoints Λ η) ∪ (fun x ↦ x + ε) '' secondPoints Λ η
 
 open Classical in
-private theorem shiftSecond_eq_image (ε : ℝ) :
-    shiftSecond Λ η ε =
-      (fun u ↦ if u ∈ secondPoints Λ η then u + ε else u) '' Λ := by
+/-- The map that moves the second points of the close pairs by `ε`. -/
+private def shiftMap (Λ : Set ℝ) (η ε u : ℝ) : ℝ :=
+  if u ∈ secondPoints Λ η then u + ε else u
+
+/-- A second point is moved by `ε`. -/
+private lemma shiftMap_of_mem {u : ℝ} (hu : u ∈ secondPoints Λ η) : shiftMap Λ η ε u = u + ε :=
+  ite_eq_left hu
+
+/-- The other points are not moved. -/
+private lemma shiftMap_of_notMem {u : ℝ} (hu : u ∉ secondPoints Λ η) : shiftMap Λ η ε u = u :=
+  ite_eq_right hu
+
+/-- The points are moved by at most `ε`. -/
+private lemma abs_shiftMap_sub_le (hε : 0 ≤ ε) (u : ℝ) : |shiftMap Λ η ε u - u| ≤ ε := by
+  unfold shiftMap
+  split_ifs
+  · rw [add_sub_cancel_left, abs_of_nonneg hε]
+  · simpa using hε
+
+/-- The points are moved to the right. -/
+private lemma le_shiftMap (hε : 0 ≤ ε) (u : ℝ) : u ≤ shiftMap Λ η ε u := by
+  unfold shiftMap
+  split_ifs <;> linarith
+
+/-- `shiftSecond` is the image of `Λ` under `shiftMap`. -/
+private theorem shiftSecond_eq_image (ε : ℝ) : shiftSecond Λ η ε = shiftMap Λ η ε '' Λ := by
   have hsub : secondPoints Λ η ⊆ Λ := fun _ h ↦ h.1
   ext z
   constructor
   · rintro (⟨hz, hn⟩ | ⟨u, hu, rfl⟩)
-    · exact ⟨z, hz, ite_eq_right hn⟩
-    · exact ⟨u, hsub hu, ite_eq_left hu⟩
+    · exact ⟨z, hz, shiftMap_of_notMem hn⟩
+    · exact ⟨u, hsub hu, shiftMap_of_mem hu⟩
   · rintro ⟨u, hu, rfl⟩
     by_cases hs : u ∈ secondPoints Λ η
-    · exact Or.inr ⟨u, hs, (ite_eq_left hs).symm⟩
-    · simp only [ite_eq_right hs]
+    · exact Or.inr ⟨u, hs, (shiftMap_of_mem hs).symm⟩
+    · rw [shiftMap_of_notMem hs]
       exact Or.inl ⟨hu, hs⟩
 
 /-- The partner of a second point is not a second point. -/
@@ -448,11 +491,19 @@ private theorem partner_not_second (h : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η))
     ⟨hy, ?_⟩, h4.ne, (h4.trans h2).ne, h2.ne⟩)
   all_goals constructor <;> linarith
 
-open Classical in
-private theorem le_abs_shift_sub (hε : 0 < ε) (hεη : 2 * ε ≤ η)
+/-- A second point has only one partner. -/
+private theorem partner_unique (h : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) {p p' y : ℝ}
+    (hp : p ∈ Λ) (hp' : p' ∈ Λ) (hy : y ∈ Λ) (h1 : y - η < p) (h2 : p < y) (h1' : y - η < p')
+    (h2' : p' < y) : p = p' := by
+  by_contra hne
+  refine (h (y - 3 / 2 * η)).not_gt (two_lt_encard_iff_exists.mpr
+    ⟨p, p', y, ⟨hp, ?_⟩, ⟨hp', ?_⟩, ⟨hy, ?_⟩, hne, h2.ne, h2'.ne⟩)
+  all_goals constructor <;> linarith
+
+/-- Two different points of `Λ` are moved to points at distance at least `ε`. -/
+private theorem le_abs_shiftMap_sub (hε : 0 < ε) (hεη : 2 * ε ≤ η)
     (h : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) {u v : ℝ} (hu : u ∈ Λ) (hv : v ∈ Λ)
-    (hne : u ≠ v) : ε ≤ |(if u ∈ secondPoints Λ η then u + ε else u) -
-      (if v ∈ secondPoints Λ η then v + ε else v)| := by
+    (hne : u ≠ v) : ε ≤ |shiftMap Λ η ε u - shiftMap Λ η ε v| := by
   wlog huv : u < v generalizing u v
   · rw [abs_sub_comm]
     exact this hv hu hne.symm (lt_of_le_of_ne (not_lt.mp huv) hne.symm)
@@ -460,39 +511,160 @@ private theorem le_abs_shift_sub (hε : 0 < ε) (hεη : 2 * ε ≤ η)
   refine le_trans ?_ (le_abs_self _)
   by_cases hd : v - η < u
   · have hvs : v ∈ secondPoints Λ η := ⟨hv, u, hu, hd, huv⟩
-    rw [ite_eq_left hvs, ite_eq_right (partner_not_second h hu hv hd huv)]
+    rw [shiftMap_of_mem hvs, shiftMap_of_notMem (partner_not_second h hu hv hd huv)]
     linarith
-  · split_ifs <;> linarith
+  · have := abs_le.mp (abs_shiftMap_sub_le (Λ := Λ) (η := η) hε.le u)
+    linarith [le_shiftMap (Λ := Λ) (η := η) hε.le v]
 
+/-- Moving the second points by a small `ε` gives a separated sequence. -/
 theorem isSeparated_shiftSecond (hε : 0 < ε) (hεη : 2 * ε ≤ η)
     (h : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) : IsSeparated (shiftSecond Λ η ε) := by
-  classical
-  set φ : ℝ → ℝ := fun u ↦ if u ∈ secondPoints Λ η then u + ε else u
   rw [shiftSecond_eq_image ε]
   refine ⟨ε, hε, ?_⟩
   rintro _ ⟨u, hu, rfl⟩ _ ⟨v, hv, rfl⟩ hne
-  exact le_abs_shift_sub hε hεη h hu hv fun he ↦ hne (by rw [he])
+  exact le_abs_shiftMap_sub hε hεη h hu hv fun he ↦ hne (by rw [he])
 
+/-- Moving the second points by a small `ε` does not change the upper density. -/
 theorem upperDensity_shiftSecond (hε : 0 < ε) (hεη : 2 * ε ≤ η)
     (h : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) :
     upperDensity (shiftSecond Λ η ε) = upperDensity Λ := by
-  classical
   rw [shiftSecond_eq_image ε]
-  refine upperDensity_image_of_abs_sub_le (ε := ε) (fun u hu v hv he ↦ ?_) fun u _ ↦ ?_
-  · by_contra hne
-    have := le_abs_shift_sub hε hεη h hu hv hne
-    rw [he, sub_self, abs_zero] at this
-    linarith
-  · split_ifs
-    · rw [add_sub_cancel_left, abs_of_pos hε]
-    · simpa using hε.le
+  refine upperDensity_image_of_abs_sub_le (ε := ε) (fun u hu v hv he ↦ ?_)
+    fun u _ ↦ abs_shiftMap_sub_le hε.le u
+  by_contra hne
+  have := le_abs_shiftMap_sub hε hεη h hu hv hne
+  rw [he, sub_self, abs_zero] at this
+  linarith
+
+/-- The data `c` on `Λ` of the proof of Claim 6, for data `a` on the moved sequence: `c` is within
+`ε M` of the moved data, and on a close pair it has the divided difference of `a`. -/
+private lemma exists_shiftData (hε : 0 < ε) (hεη : 2 * ε ≤ η)
+    (h2 : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) {a : ℝ → ℂ} {M : ℝ} (hM : 0 ≤ M)
+    (ha : LipOn (shiftMap Λ η ε '' Λ) a M) :
+    ∃ c : ℝ → ℂ, LipOn Λ c (3 * M) ∧ (∀ u ∈ Λ, ‖c u - a (shiftMap Λ η ε u)‖ ≤ ε * M) ∧
+      ∀ u ∈ Λ, ∀ v ∈ Λ, v - η < u → u < v → c u = a u ∧
+        (c v - c u) * (((v + ε : ℝ) : ℂ) - u) = (a (v + ε : ℝ) - a u) * ((v : ℂ) - u) := by
+  set φ : ℝ → ℝ := shiftMap Λ η ε
+  have hφΓ : ∀ u ∈ Λ, ∀ v ∈ Λ, ‖a (φ u) - a (φ v)‖ ≤ M * |φ u - φ v| := fun u hu v hv ↦
+    ha _ (mem_image_of_mem _ hu) _ (mem_image_of_mem _ hv)
+  have hex : ∀ y : ℝ, ∃ p : ℝ, y ∈ secondPoints Λ η → p ∈ Λ ∧ y - η < p ∧ p < y := by
+    intro y
+    by_cases hy : y ∈ secondPoints Λ η
+    · obtain ⟨-, p, hp⟩ := hy
+      exact ⟨p, fun _ ↦ hp⟩
+    · exact ⟨0, fun h ↦ absurd h hy⟩
+  choose par hpar using hex
+  classical
+  set c : ℝ → ℂ := fun u ↦ if u ∈ secondPoints Λ η then
+    a (par u) + ((u - par u : ℝ) : ℂ) / ((u + ε - par u : ℝ) : ℂ) * (a (u + ε) - a (par u))
+    else a u
+  -- the two facts for a pair of partners
+  have hpartner : ∀ u ∈ Λ, ∀ v ∈ Λ, v - η < u → u < v → c u = a u ∧
+      c v = a u + ((v - u : ℝ) : ℂ) / ((v + ε - u : ℝ) : ℂ) * (a (v + ε) - a u) ∧
+      ‖a (v + ε) - a u‖ ≤ M * (v + ε - u) := by
+    intro u hu v hv hd huv
+    have hvs : v ∈ secondPoints Λ η := ⟨hv, u, hu, hd, huv⟩
+    have hun := partner_not_second h2 hu hv hd huv
+    obtain ⟨hp, hp1, hp2⟩ := hpar v hvs
+    have hpu : par v = u := partner_unique h2 hp hu hv hp1 hp2 hd huv
+    refine ⟨ite_eq_right hun, by simp only [c, ite_eq_left hvs, hpu], ?_⟩
+    have := hφΓ v hv u hu
+    simp only [φ, shiftMap_of_mem hvs, shiftMap_of_notMem hun] at this
+    rwa [abs_of_pos (by linarith : 0 < v + ε - u)] at this
+  have hcφ : ∀ u ∈ Λ, ‖c u - a (φ u)‖ ≤ ε * M := by
+    intro u hu
+    by_cases hs : u ∈ secondPoints Λ η
+    · obtain ⟨hp, hp1, hp2⟩ := hpar u hs
+      obtain ⟨-, e2, hb⟩ := hpartner _ hp u hu hp1 hp2
+      have hpos : 0 < u + ε - par u := by linarith
+      have hne : ((u + ε - par u : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hpos.ne'
+      have e : c u - a (φ u) =
+          -((ε : ℂ) / ((u + ε - par u : ℝ) : ℂ) * (a (u + ε) - a (par u))) := by
+        have e3 : ((u - par u : ℝ) : ℂ) = ((u + ε - par u : ℝ) : ℂ) - ε := by
+          push_cast
+          ring
+        simp only [φ, shiftMap_of_mem hs]
+        rw [e2, e3, sub_div, div_self hne]
+        ring
+      rw [e, norm_neg, norm_mul, norm_div, Complex.norm_of_nonneg hε.le,
+        Complex.norm_of_nonneg hpos.le]
+      refine (mul_le_mul_of_nonneg_left hb (div_nonneg hε.le hpos.le)).trans_eq ?_
+      field_simp
+    · simp only [c, φ, ite_eq_right hs, shiftMap_of_notMem hs, sub_self, norm_zero]
+      exact mul_nonneg hε.le hM
+  have hclip : LipOn Λ c (3 * M) := by
+    intro u hu v hv
+    wlog huv : u < v generalizing u v
+    · rcases (not_lt.mp huv).eq_or_lt with he | he
+      · simp [he]
+      · rw [norm_sub_rev, abs_sub_comm]
+        exact this v hv u hu he
+    rw [norm_sub_rev, abs_sub_comm, abs_of_pos (sub_pos.mpr huv)]
+    have hvu : 0 ≤ M * (v - u) := mul_nonneg hM (sub_pos.mpr huv).le
+    by_cases hd : v - η < u
+    · obtain ⟨e1, e2, hb⟩ := hpartner u hu v hv hd huv
+      have hpos : 0 < v + ε - u := by linarith
+      rw [e1, e2, add_sub_cancel_left, norm_mul, norm_div,
+        Complex.norm_of_nonneg (sub_pos.mpr huv).le, Complex.norm_of_nonneg hpos.le]
+      refine (mul_le_mul_of_nonneg_left hb (div_nonneg (sub_pos.mpr huv).le hpos.le)).trans ?_
+      have e : (v - u) / (v + ε - u) * (M * (v + ε - u)) = M * (v - u) := by field_simp
+      rw [e]
+      linarith
+    · have : η ≤ v - u := by linarith [not_lt.mp hd]
+      have h5 : |φ v - φ u| ≤ v - u + 2 * ε := by
+        have a1 := abs_le.mp (abs_shiftMap_sub_le (Λ := Λ) (η := η) hε.le u)
+        have a2 := abs_le.mp (abs_shiftMap_sub_le (Λ := Λ) (η := η) hε.le v)
+        rw [abs_le]
+        constructor <;> linarith [a1.1, a1.2, a2.1, a2.2]
+      have h6 : ‖c v - c u‖ ≤ ε * M + M * (v - u + 2 * ε) + ε * M := by
+        have e : c v - c u = (c v - a (φ v)) + (a (φ v) - a (φ u)) - (c u - a (φ u)) := by ring
+        rw [e]
+        refine (norm_sub_le _ _).trans (add_le_add ((norm_add_le _ _).trans
+          (add_le_add (hcφ v hv) ((hφΓ v hv u hu).trans ?_))) (hcφ u hu))
+        exact mul_le_mul_of_nonneg_left h5 hM
+      nlinarith [mul_le_mul_of_nonneg_left (show 2 * ε ≤ v - u by linarith) hM]
+  refine ⟨c, hclip, hcφ, fun u hu v hv hd huv ↦ ?_⟩
+  obtain ⟨e1, e2, -⟩ := hpartner u hu v hv hd huv
+  refine ⟨e1, ?_⟩
+  have hne : ((v + ε - u : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (by linarith : 0 < v + ε - u).ne'
+  rw [e2, e1, add_sub_cancel_left, ← Complex.ofReal_sub, ← Complex.ofReal_sub]
+  field_simp
+
+/-- The error `a - F` of Claim 6 on a close pair: by Bernstein's inequality the divided differences
+of `F` on the pair and on the moved pair are close. -/
+private lemma norm_error_le_of_close (hτ : 0 ≤ τ) (hε : 0 < ε) {F : ℂ → ℂ} (hF : MemLip τ F)
+    {B : ℝ} (hFd : ∀ x : ℝ, ‖deriv F x‖ ≤ B) {a : ℝ → ℂ} {u v : ℝ} (huv : u < v)
+    (hu : F u = a u)
+    (hΔ : (F v - F u) * (((v + ε : ℝ) : ℂ) - u) = (a (v + ε : ℝ) - a u) * ((v : ℂ) - u)) :
+    ‖(a (v + ε : ℝ) - F (v + ε : ℝ)) - (a u - F u)‖ ≤ τ * ε * B * (v + ε - u) := by
+  have hpos : 0 < v + ε - u := by linarith
+  have hne : ((v + ε : ℝ) : ℂ) - u ≠ 0 := by
+    rw [← Complex.ofReal_sub]
+    exact_mod_cast hpos.ne'
+  have hne' : (v : ℂ) - u ≠ 0 := by
+    rw [← Complex.ofReal_sub]
+    exact_mod_cast (sub_pos.mpr huv).ne'
+  have hdd := hF.norm_divDiff_sub_divDiff_le (ε := ε) hτ hFd (x := u) (y := v) (x' := u)
+    (y' := v + ε) huv.ne (by linarith) (by simpa using hε.le)
+    (by rw [sub_add_cancel_left, abs_neg, abs_of_pos hε])
+  have hΔ' : (F v - F u) / ((v : ℂ) - u) = (a (v + ε : ℝ) - a u) / (((v + ε : ℝ) : ℂ) - u) :=
+    (div_eq_div_iff hne' hne).mpr hΔ
+  have e : (a (v + ε : ℝ) - F (v + ε : ℝ)) - (a u - F u) =
+      (((v + ε : ℝ) : ℂ) - u) * ((F v - F u) / ((v : ℂ) - u) -
+        (F (v + ε : ℝ) - F u) / (((v + ε : ℝ) : ℂ) - u)) := by
+    rw [mul_sub, hΔ', mul_div_cancel₀ _ hne, mul_div_cancel₀ _ hne, ← hu]
+    ring
+  have hn : ‖((v + ε : ℝ) : ℂ) - u‖ = v + ε - u := by
+    rw [← Complex.ofReal_sub, Complex.norm_of_nonneg hpos.le]
+  rw [e, norm_mul, hn, mul_comm]
+  exact mul_le_mul_of_nonneg_right hdd hpos.le
 
 /-- **Claim 6.** If `ε` is small, moving the second point of each close pair by `ε` gives an
 interpolating sequence. -/
 protected theorem IsInterpolating.shiftSecond (hτ : 0 < τ) (h : IsInterpolating τ Λ) (hη : 0 < η)
     (h2 : ∀ x : ℝ, (Λ ∩ Ioo x (x + 2 * η)).encard ≤ 2) :
     ∃ ε₀ : ℝ, 0 < ε₀ ∧ ∀ ε : ℝ, 0 < ε → ε < ε₀ → IsInterpolating τ (shiftSecond Λ η ε) := by
-  classical
   obtain ⟨K, hK, hi⟩ := h.exists_interpWith hτ.le
   set C : ℝ := 3 * τ * K + 4 * (1 + 3 * K) / η
   have h3 : 0 ≤ 3 * τ * K := by positivity
@@ -505,107 +677,13 @@ protected theorem IsInterpolating.shiftSecond (hτ : 0 < τ) (h : IsInterpolatin
     nlinarith
   refine (interpWith_of_approx (q := ε * C) (K := 3 * K) hτ.le (by positivity)
     (mul_nonneg hε.le hC0) hq fun a M hM ha ↦ ?_).isInterpolating
-  set φ : ℝ → ℝ := fun u ↦ if u ∈ secondPoints Λ η then u + ε else u
-  have hΓ : BandLip.shiftSecond Λ η ε = φ '' Λ := shiftSecond_eq_image ε
-  rw [hΓ] at ha ⊢
-  have hφΓ : ∀ u ∈ Λ, ∀ v ∈ Λ, ‖a (φ u) - a (φ v)‖ ≤ M * |φ u - φ v| := fun u hu v hv ↦
-    ha _ (mem_image_of_mem _ hu) _ (mem_image_of_mem _ hv)
-  have hex : ∀ y : ℝ, ∃ p : ℝ, y ∈ secondPoints Λ η → p ∈ Λ ∧ y - η < p ∧ p < y := by
-    intro y
-    by_cases hy : y ∈ secondPoints Λ η
-    · obtain ⟨-, p, hp⟩ := hy
-      exact ⟨p, fun _ ↦ hp⟩
-    · exact ⟨0, fun h ↦ absurd h hy⟩
-  choose par hpar using hex
-  have huniq : ∀ u ∈ Λ, ∀ v ∈ Λ, v - η < u → u < v → par v = u := by
-    intro u hu v hv hd huv
-    have hvs : v ∈ secondPoints Λ η := ⟨hv, u, hu, hd, huv⟩
-    obtain ⟨hp, hp1, hp2⟩ := hpar v hvs
-    by_contra hne
-    refine (h2 (v - 3 / 2 * η)).not_gt (two_lt_encard_iff_exists.mpr
-      ⟨par v, u, v, ⟨hp, ?_⟩, ⟨hu, ?_⟩,
-      ⟨hv, ?_⟩, hne, hp2.ne, huv.ne⟩)
-    all_goals constructor <;> linarith
-  set c : ℝ → ℂ := fun u ↦ if u ∈ secondPoints Λ η then
-    a (par u) + ((u - par u : ℝ) : ℂ) / ((u + ε - par u : ℝ) : ℂ) * (a (u + ε) - a (par u))
-    else a u
-  have hφs : ∀ u ∈ secondPoints Λ η, φ u = u + ε := fun u hu ↦ ite_eq_left hu
-  have hφn : ∀ u ∉ secondPoints Λ η, φ u = u := fun u hu ↦ ite_eq_right hu
-  -- the two facts for a pair of partners
-  have hpartner : ∀ u ∈ Λ, ∀ v ∈ Λ, v - η < u → u < v →
-      φ u = u ∧ φ v = v + ε ∧ c u = a u ∧
-        c v = a u + ((v - u : ℝ) : ℂ) / ((v + ε - u : ℝ) : ℂ) * (a (v + ε) - a u) ∧
-        ‖a (v + ε) - a u‖ ≤ M * (v + ε - u) := by
-    intro u hu v hv hd huv
-    have hvs : v ∈ secondPoints Λ η := ⟨hv, u, hu, hd, huv⟩
-    have hun := partner_not_second h2 hu hv hd huv
-    refine ⟨hφn u hun, hφs v hvs, ite_eq_right hun, ?_, ?_⟩
-    · simp only [c, ite_eq_left hvs, huniq u hu v hv hd huv]
-    · have := hφΓ v hv u hu
-      rwa [hφs v hvs, hφn u hun, abs_of_pos (by linarith : 0 < v + ε - u)] at this
-  have hφd : ∀ u, |φ u - u| ≤ ε := by
-    intro u
-    simp only [φ]
-    split_ifs
-    · rw [add_sub_cancel_left, abs_of_pos hε]
-    · simpa using hε.le
-  have hcφ : ∀ u ∈ Λ, ‖c u - a (φ u)‖ ≤ ε * M := by
-    intro u hu
-    by_cases hs : u ∈ secondPoints Λ η
-    · obtain ⟨hp, hp1, hp2⟩ := hpar u hs
-      obtain ⟨-, e1, -, e2, hb⟩ := hpartner _ hp u hu hp1 hp2
-      have hpos : 0 < u + ε - par u := by linarith
-      have hne : ((u + ε - par u : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hpos.ne'
-      have e : c u - a (φ u) =
-          -((ε : ℂ) / ((u + ε - par u : ℝ) : ℂ) * (a (u + ε) - a (par u))) := by
-        have e3 : ((u - par u : ℝ) : ℂ) = ((u + ε - par u : ℝ) : ℂ) - ε := by
-          push_cast
-          ring
-        rw [e1, e2, e3, sub_div, div_self hne]
-        ring
-      rw [e, norm_neg, norm_mul, norm_div, Complex.norm_of_nonneg hε.le,
-        Complex.norm_of_nonneg hpos.le]
-      refine (mul_le_mul_of_nonneg_left hb (div_nonneg hε.le hpos.le)).trans_eq ?_
-      field_simp
-    · simp only [c, ite_eq_right hs, hφn u hs, sub_self, norm_zero]
-      exact mul_nonneg hε.le hM
-  have hclip : LipOn Λ c (3 * M) := by
-    intro u hu v hv
-    wlog huv : u < v generalizing u v
-    · rcases (not_lt.mp huv).eq_or_lt with he | he
-      · simp [he]
-      · rw [norm_sub_rev, abs_sub_comm]
-        exact this v hv u hu he
-    rw [norm_sub_rev, abs_sub_comm, abs_of_pos (sub_pos.mpr huv)]
-    have hvu : 0 ≤ M * (v - u) := mul_nonneg hM (sub_pos.mpr huv).le
-    by_cases hd : v - η < u
-    · obtain ⟨-, -, e1, e2, hb⟩ := hpartner u hu v hv hd huv
-      have hpos : 0 < v + ε - u := by linarith
-      rw [e1, e2, add_sub_cancel_left, norm_mul, norm_div,
-        Complex.norm_of_nonneg (sub_pos.mpr huv).le, Complex.norm_of_nonneg hpos.le]
-      refine (mul_le_mul_of_nonneg_left hb (div_nonneg (sub_pos.mpr huv).le hpos.le)).trans ?_
-      have e : (v - u) / (v + ε - u) * (M * (v + ε - u)) = M * (v - u) := by field_simp
-      rw [e]
-      linarith
-    · have : η ≤ v - u := by linarith [not_lt.mp hd]
-      have h1 := hcφ u hu
-      have h2' := hcφ v hv
-      have h3' := hφΓ v hv u hu
-      have h5 : |φ v - φ u| ≤ v - u + 2 * ε := by
-        have a1 := abs_le.mp (hφd u)
-        have a2 := abs_le.mp (hφd v)
-        rw [abs_le]
-        constructor <;> linarith [a1.1, a1.2, a2.1, a2.2]
-      have h6 : ‖c v - c u‖ ≤ ε * M + M * (v - u + 2 * ε) + ε * M := by
-        have e : c v - c u = (c v - a (φ v)) + (a (φ v) - a (φ u)) - (c u - a (φ u)) := by ring
-        rw [e]
-        refine (norm_sub_le _ _).trans (add_le_add ((norm_add_le _ _).trans
-          (add_le_add h2' (h3'.trans ?_))) h1)
-        exact mul_le_mul_of_nonneg_left h5 hM
-      nlinarith [mul_le_mul_of_nonneg_left (show 2 * ε ≤ v - u by linarith) hM]
+  rw [shiftSecond_eq_image ε] at ha ⊢
+  obtain ⟨c, hclip, hcφ, hpartner⟩ := exists_shiftData hε hεη h2 hM ha
   obtain ⟨F, hF, hFc, hFd⟩ := hi c (3 * M) (by positivity) hclip
   have hFd' : ∀ x : ℝ, ‖deriv F x‖ ≤ 3 * K * M := fun x ↦ (hFd x).trans_eq (by ring)
   refine ⟨F, hF, fun x ↦ (hFd x).trans_eq (by ring), ?_⟩
+  set φ : ℝ → ℝ := shiftMap Λ η ε
+  have hφd : ∀ u, |φ u - u| ≤ ε := abs_shiftMap_sub_le hε.le
   rintro _ ⟨u, hu, rfl⟩ _ ⟨v, hv, rfl⟩
   wlog huv : u < v generalizing u v
   · rcases (not_lt.mp huv).eq_or_lt with he | he
@@ -614,30 +692,13 @@ protected theorem IsInterpolating.shiftSecond (hτ : 0 < τ) (h : IsInterpolatin
       exact this v hv u hu he
   rw [norm_sub_rev, abs_sub_comm (φ u)]
   by_cases hd : v - η < u
-  · obtain ⟨e1, e2, e3, e4, -⟩ := hpartner u hu v hv hd huv
+  · obtain ⟨e1, hΔ⟩ := hpartner u hu v hv hd huv
+    have eu : φ u = u := shiftMap_of_notMem (partner_not_second h2 hu hv hd huv)
+    have ev : φ v = v + ε := shiftMap_of_mem ⟨hv, u, hu, hd, huv⟩
     have hpos : 0 < v + ε - u := by linarith
-    have hne : ((v + ε : ℝ) : ℂ) - u ≠ 0 := by
-      rw [← Complex.ofReal_sub]
-      exact_mod_cast hpos.ne'
-    have hne' : (v : ℂ) - u ≠ 0 := by
-      rw [← Complex.ofReal_sub]
-      exact_mod_cast (sub_pos.mpr huv).ne'
-    have hdd := hF.norm_divDiff_sub_divDiff_le (ε := ε) hτ.le hFd' (x := u) (y := v) (x' := u)
-      (y' := v + ε) huv.ne (by linarith) (by simpa using hε.le)
-      (by rw [sub_add_cancel_left, abs_neg, abs_of_pos hε])
-    have hΔ : (F v - F u) / ((v : ℂ) - u) = (a (v + ε) - a u) / (((v + ε : ℝ) : ℂ) - u) := by
-      rw [hFc v hv, hFc u hu, e3, e4, add_sub_cancel_left, div_eq_iff hne']
-      push_cast
-      ring
-    have e : (a (φ v) - F (φ v : ℝ)) - (a (φ u) - F (φ u : ℝ)) =
-        (((v + ε : ℝ) : ℂ) - u) * ((F v - F u) / ((v : ℂ) - u) -
-          (F (v + ε : ℝ) - F u) / (((v + ε : ℝ) : ℂ) - u)) := by
-      rw [e1, e2, mul_sub, hΔ, mul_div_cancel₀ _ hne, mul_div_cancel₀ _ hne]
-      ring
-    have hn : ‖((v + ε : ℝ) : ℂ) - u‖ = v + ε - u := by
-      rw [← Complex.ofReal_sub, Complex.norm_of_nonneg hpos.le]
-    rw [e, e1, e2, norm_mul, hn, abs_of_pos hpos, mul_comm]
-    refine mul_le_mul_of_nonneg_right (hdd.trans ?_) hpos.le
+    rw [eu, ev, abs_of_pos hpos]
+    refine (norm_error_le_of_close hτ.le hε hF hFd' huv (by rw [hFc u hu, e1])
+      (by rw [hFc u hu, hFc v hv]; exact hΔ)).trans (mul_le_mul_of_nonneg_right ?_ hpos.le)
     have e5 : τ * ε * (3 * K * M) = ε * (3 * τ * K) * M := by ring
     rw [e5]
     exact mul_le_mul_of_nonneg_right
@@ -659,9 +720,7 @@ protected theorem IsInterpolating.shiftSecond (hτ : 0 < τ) (h : IsInterpolatin
     have hsep : η / 2 ≤ |φ v - φ u| := by
       refine le_trans ?_ (le_abs_self _)
       have a1 := abs_le.mp (hφd u)
-      have a2 : v ≤ φ v := by
-        simp only [φ]
-        split_ifs <;> linarith
+      have a2 : v ≤ φ v := le_shiftMap hε.le v
       linarith [a1.2]
     refine (norm_sub_le _ _).trans ((add_le_add (hone v hv) (hone u hu)).trans ?_)
     have e : ε * M * (1 + 3 * K) + ε * M * (1 + 3 * K)
@@ -700,14 +759,5 @@ theorem IsInterpolating.mono (hτ : 0 < τ) (h : IsInterpolating τ Γ) (hs : Λ
     exact ⟨F, hF, fun x hx ↦ (hFb x (hs hx)).trans (hba x hx), hFd⟩
   exact ⟨hΛ.isInterpolating,
     ((interpConst_le_ofReal_iff hτ.le hK).mpr hΛ).trans (ENNReal.ofReal_toReal htop).le⟩
-
-/-! ## Implementation notes
-
-* `exists_interpWith`: the closed graph theorem of the paper is replaced by a Baire category
-  argument on the compact set of data with constant `1` vanishing at a point of `Λ`.
-* NOTEBOOK: in Claim 6 the bound of the paper for close pairs is not enough when `K₀ ≥ 5`; here the
-  shift `ε` is taken small in terms of `τ`, `η` and the constant, and the approximate solution is
-  iterated.
--/
 
 end BandLip

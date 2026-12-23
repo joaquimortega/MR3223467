@@ -21,7 +21,7 @@ open scoped Laplacian ContDiff
 namespace BandLip.Multiplier
 
 /-- `∫ |y| g''(y) dy = 2 g(0)` for a smooth function `g` with compact support. -/
-theorem integral_abs_mul_deriv_deriv {g : ℝ → ℝ} (hg : ContDiff ℝ ∞ g)
+private theorem integral_abs_mul_deriv_deriv {g : ℝ → ℝ} (hg : ContDiff ℝ ∞ g)
     (hc : HasCompactSupport g) : ∫ y, |y| * deriv (deriv g) y = 2 * g 0 := by
   have hg' : ContDiff ℝ ∞ (deriv g) := (contDiff_infty_iff_deriv.1 hg).2
   have hg'' : ContDiff ℝ ∞ (deriv (deriv g)) := (contDiff_infty_iff_deriv.1 hg').2
@@ -53,21 +53,26 @@ theorem integral_abs_mul_deriv_deriv {g : ℝ → ℝ} (hg : ContDiff ℝ ∞ g)
   ring
 
 /-- The second derivative of `χ` in the direction `v`. -/
-def dirTwo (χ : ℂ → ℝ) (v z : ℂ) : ℝ := fderiv ℝ (fun w ↦ fderiv ℝ χ w v) z v
+private def dirTwo (χ : ℂ → ℝ) (v z : ℂ) : ℝ := fderiv ℝ (fun w ↦ fderiv ℝ χ w v) z v
 
-theorem contDiff_fderiv_apply_dir {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (v : ℂ) :
+/-- A directional derivative of a smooth function is smooth. -/
+private theorem contDiff_fderiv_apply_dir {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (v : ℂ) :
     ContDiff ℝ ∞ fun w ↦ fderiv ℝ χ w v :=
   (hχ.fderiv_right (by simp)).clm_apply contDiff_const
 
-theorem continuous_dirTwo {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (v : ℂ) :
+/-- The second directional derivative of a smooth function is continuous. -/
+private theorem continuous_dirTwo {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (v : ℂ) :
     Continuous (dirTwo χ v) :=
   (contDiff_fderiv_apply_dir (contDiff_fderiv_apply_dir hχ v) v).continuous
 
-theorem hasCompactSupport_dirTwo {χ : ℂ → ℝ} (hc : HasCompactSupport χ) (v : ℂ) :
+/-- The second directional derivative keeps the compact support. -/
+private theorem hasCompactSupport_dirTwo {χ : ℂ → ℝ} (hc : HasCompactSupport χ) (v : ℂ) :
     HasCompactSupport (dirTwo χ v) :=
   (hc.fderiv_apply ℝ v).fderiv_apply ℝ v
 
-theorem laplacian_eq_dirTwo {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (z : ℂ) :
+/-- The Laplacian in the plane is the sum of the second derivatives in the directions `1` and `I`.
+-/
+private theorem laplacian_eq_dirTwo {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (z : ℂ) :
     Δ χ z = dirTwo χ 1 z + dirTwo χ I z := by
   have h (v : ℂ) : iteratedFDeriv ℝ 2 χ z ![v, v] = dirTwo χ v z := by
     rw [iteratedFDeriv_two_apply, dirTwo, fderiv_clm_apply
@@ -77,21 +82,24 @@ theorem laplacian_eq_dirTwo {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (z : 
   rw [laplacian_eq_iteratedFDeriv_complexPlane]
   simp only [h]
 
-theorem deriv_comp_line {f : ℂ → ℝ} (hf : Differentiable ℝ f) (a v : ℂ) :
+/-- The derivative along a line is the directional derivative. -/
+private theorem deriv_comp_line {f : ℂ → ℝ} (hf : Differentiable ℝ f) (a v : ℂ) :
     deriv (fun t : ℝ ↦ f (a + t * v)) = fun t : ℝ ↦ fderiv ℝ f (a + t * v) v := by
   funext t
   have h : HasDerivAt (fun t : ℝ ↦ a + t * v) v t := by
     simpa using ((hasDerivAt_id t).ofReal_comp.mul_const v).const_add a
   exact ((hf _).hasFDerivAt.comp_hasDerivAt t h).deriv
 
-theorem deriv_deriv_comp_line {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (a v : ℂ) :
+/-- The second derivative along a line is the second directional derivative. -/
+private theorem deriv_deriv_comp_line {χ : ℂ → ℝ} (hχ : ContDiff ℝ ∞ χ) (a v : ℂ) :
     deriv (deriv fun t : ℝ ↦ χ (a + t * v)) = fun t : ℝ ↦ dirTwo χ v (a + t * v) := by
   rw [deriv_comp_line (hχ.differentiable (by simp)),
     deriv_comp_line (f := fun w ↦ fderiv ℝ χ w v)
       ((contDiff_fderiv_apply_dir hχ v).differentiable (by simp))]
   rfl
 
-theorem hasCompactSupport_comp_line {χ : ℂ → ℝ} (hc : HasCompactSupport χ) (a : ℂ) {v : ℂ}
+/-- The restriction of a function with compact support to a line has compact support. -/
+private theorem hasCompactSupport_comp_line {χ : ℂ → ℝ} (hc : HasCompactSupport χ) (a : ℂ) {v : ℂ}
     (hv : ‖v‖ = 1) : HasCompactSupport fun t : ℝ ↦ χ (a + t * v) := by
   obtain ⟨R, hR⟩ := hc.isCompact.isBounded.exists_norm_le
   refine HasCompactSupport.intro (isCompact_closedBall (0 : ℝ) (R + ‖a‖)) fun t ht ↦ ?_
@@ -104,7 +112,7 @@ theorem hasCompactSupport_comp_line {χ : ℂ → ℝ} (hc : HasCompactSupport �
   linarith
 
 /-- Fubini for the plane, in the coordinates `z = x + y I`. -/
-theorem integral_complex_eq_integral_integral {F : ℂ → ℝ} (hF : Integrable F) :
+private theorem integral_complex_eq_integral_integral {F : ℂ → ℝ} (hF : Integrable F) :
     Integrable (fun p : ℝ × ℝ ↦ F (p.1 + p.2 * I)) (volume.prod volume) ∧
       ∫ z, F z = ∫ p : ℝ × ℝ, F (p.1 + p.2 * I) ∂(volume.prod volume) := by
   have hmp := Complex.volume_preserving_equiv_real_prod.symm

@@ -35,7 +35,7 @@ def totalPot (τ L : ℝ) {N : ℕ} (w : ℤ → Fin N → ℂ) (z : ℂ) : ℝ 
 
 /-- The potential of an interval, translated so that the singularity of the integrand does not
 move. -/
-theorem linePot_eq (L : ℝ) (j : ℤ) (z : ℂ) :
+private theorem linePot_eq (L : ℝ) (j : ℤ) (z : ℂ) :
     linePot L j z =
       ∫ s in (z.re - (j + 1) * L)..(z.re - j * L), Real.log ‖(s : ℂ) + z.im * I‖ := by
   rw [linePot, ← integral_comp_sub_left (fun s : ℝ ↦ Real.log ‖(s : ℂ) + z.im * I‖) z.re]
@@ -44,7 +44,9 @@ theorem linePot_eq (L : ℝ) (j : ℤ) (z : ℂ) :
     apply Complex.ext <;> simp
   simp only [this]
 
-theorem abs_log_norm_add_le {s y B : ℝ} (hs : s ≠ 0) (h : ‖(s : ℂ) + y * I‖ ≤ B) (hB : 1 ≤ B) :
+/-- The logarithm of `‖s + iy‖ ≤ B` is bounded by `|log s| + log B`, also near the singularity. -/
+private theorem abs_log_norm_add_le {s y B : ℝ} (hs : s ≠ 0) (h : ‖(s : ℂ) + y * I‖ ≤ B)
+    (hB : 1 ≤ B) :
     |Real.log ‖(s : ℂ) + y * I‖| ≤ |Real.log s| + Real.log B := by
   have h1 : |s| ≤ ‖(s : ℂ) + y * I‖ := by
     simpa using abs_re_le_norm ((s : ℂ) + y * I)
@@ -58,14 +60,17 @@ theorem abs_log_norm_add_le {s y B : ℝ} (hs : s ≠ 0) (h : ‖(s : ℂ) + y *
   · linarith [neg_abs_le (Real.log s)]
   · linarith [abs_nonneg (Real.log s)]
 
-theorem measurable_log_norm_add (y : ℝ) :
+/-- The integrand of the potential of an interval is measurable. -/
+private theorem measurable_log_norm_add (y : ℝ) :
     Measurable fun s : ℝ ↦ Real.log ‖(s : ℂ) + y * I‖ := by
   fun_prop
 
-theorem intervalIntegrable_abs_log_add (B a b : ℝ) :
+/-- The majorant `|log s| + B` is integrable on intervals. -/
+private theorem intervalIntegrable_abs_log_add (B a b : ℝ) :
     IntervalIntegrable (fun s ↦ |Real.log s| + B) volume a b :=
   intervalIntegrable_log'.abs.add intervalIntegrable_const
 
+/-- The potential of an interval is continuous in the whole plane. -/
 theorem continuous_linePot (L : ℝ) (j : ℤ) : Continuous (linePot L j) := by
   set H : ℝ × ℝ → ℝ := fun p ↦ ∫ s in (0 : ℝ)..p.2, Real.log ‖(s : ℂ) + p.1 * I‖ with hH
   have hHc : Continuous H := by
@@ -126,7 +131,7 @@ theorem continuous_linePot (L : ℝ) (j : ℤ) : Continuous (linePot L j) := by
   exact (hHc.comp (by fun_prop)).sub (hHc.comp (by fun_prop))
 
 /-- The potential of an interval is bounded near the interval, uniformly in the interval. -/
-theorem exists_abs_linePot_le {L ρ : ℝ} (hL : 0 < L) (hLρ : L ≤ ρ) (hρ : 1 ≤ ρ) :
+private theorem exists_abs_linePot_le {L ρ : ℝ} (hL : 0 < L) (hLρ : L ≤ ρ) (hρ : 1 ≤ ρ) :
     ∃ C : ℝ, ∀ (j : ℤ) (z : ℂ), ‖z - cellCentre L j‖ ≤ 2 * ρ → |linePot L j z| ≤ C := by
   refine ⟨∫ s in (-(3 * ρ))..(3 * ρ), (|Real.log s| + Real.log (3 * ρ)), fun j z hz ↦ ?_⟩
   have hx : |z.re - cellCentre L j| ≤ 2 * ρ := by
@@ -159,7 +164,7 @@ theorem exists_abs_linePot_le {L ρ : ℝ} (hL : 0 < L) (hLρ : L ≤ ρ) (hρ :
 /-! ### Decay of the potentials (two vanishing moments) -/
 
 /-- Taylor expansion of `log ‖z - w‖` in `w` at `c`, to the first order. -/
-theorem abs_log_norm_sub_taylor_le {z w c : ℂ} {ρ : ℝ} (hρ : 0 < ρ) (hz : 2 * ρ ≤ ‖z - c‖)
+private theorem abs_log_norm_sub_taylor_le {z w c : ℂ} {ρ : ℝ} (hρ : 0 < ρ) (hz : 2 * ρ ≤ ‖z - c‖)
     (hw : ‖w - c‖ ≤ ρ) :
     |Real.log ‖z - w‖ - Real.log ‖z - c‖ + ((w - c) / (z - c)).re| ≤ ρ ^ 2 / ‖z - c‖ ^ 2 := by
   have hzc : 0 < ‖z - c‖ := by linarith
@@ -195,7 +200,7 @@ section
 variable {τ L ρ : ℝ} {N : ℕ} {w : ℤ → Fin N → ℂ}
 
 /-- The potential of a cell is small far from the cell. -/
-theorem IsCellZeros.abs_cellPot_le (h : IsCellZeros τ L ρ w) {j : ℤ} {z : ℂ}
+private theorem IsCellZeros.abs_cellPot_le (h : IsCellZeros τ L ρ w) {j : ℤ} {z : ℂ}
     (hz : 2 * ρ ≤ ‖z - cellCentre L j‖) :
     |cellPot τ L w j z| ≤ 2 * N * ρ ^ 2 / ‖z - cellCentre L j‖ ^ 2 := by
   have hL := h.pos
@@ -270,9 +275,11 @@ end
 /-- The majorant of the potentials of the far cells. -/
 def farBound (L ρ : ℝ) (N : ℕ) (k : ℤ) : ℝ := 32 * N * ρ ^ 2 / L ^ 2 * (1 / (|(k : ℝ)| + 1) ^ 2)
 
+/-- The majorant of the far cells is not negative. -/
 theorem farBound_nonneg (L ρ : ℝ) (N : ℕ) (k : ℤ) : 0 ≤ farBound L ρ N k := by
   unfold farBound; positivity
 
+/-- The majorants of the far cells are summable. -/
 theorem summable_farBound (L ρ : ℝ) (N : ℕ) : Summable (farBound L ρ N) := by
   refine Summable.mul_left _ ?_
   have h1 : Summable fun k : ℤ ↦ 1 / (k : ℝ) ^ 2 := Real.summable_one_div_int_pow.2 one_lt_two
@@ -288,6 +295,7 @@ section
 
 variable {τ L ρ : ℝ} {N : ℕ} {w : ℤ → Fin N → ℂ}
 
+/-- Far from the cell `j`, the potential is bounded by a majorant in the distance of the indices. -/
 theorem IsCellZeros.abs_cellPot_le_farBound (h : IsCellZeros τ L ρ w) {j : ℤ} {z : ℂ}
     (hz : 2 * ρ ≤ ‖z - cellCentre L j‖) :
     |cellPot τ L w j z| ≤ farBound L ρ N (j - ⌊z.re / L⌋) := by
@@ -333,6 +341,7 @@ def nearCells (L ρ : ℝ) (z : ℂ) : Finset ℤ :=
   {j ∈ Finset.Icc (⌊z.re / L⌋ - ⌈3 * ρ / L⌉) (⌊z.re / L⌋ + ⌈3 * ρ / L⌉) |
     ‖z - cellCentre L j‖ < 2 * ρ}
 
+/-- A cell is near `z` exactly if its centre is at distance less than `2ρ`. -/
 theorem IsCellZeros.mem_nearCells (h : IsCellZeros τ L ρ w) {z : ℂ} {j : ℤ} :
     j ∈ nearCells L ρ z ↔ ‖z - cellCentre L j‖ < 2 * ρ := by
   have hL := h.pos
@@ -356,6 +365,7 @@ theorem IsCellZeros.mem_nearCells (h : IsCellZeros τ L ρ w) {z : ℂ} {j : ℤ
   rw [Finset.mem_Icc]
   omega
 
+/-- The number of cells near a point is uniformly bounded. -/
 theorem card_nearCells_le (L ρ : ℝ) (z : ℂ) :
     (nearCells L ρ z).card ≤ (2 * ⌈3 * ρ / L⌉ + 1).toNat := by
   refine (Finset.card_filter_le _ _).trans_eq ?_
@@ -363,6 +373,7 @@ theorem card_nearCells_le (L ρ : ℝ) (z : ℂ) :
   congr 1
   ring
 
+/-- The potentials of the cells are summable at every point. -/
 theorem IsCellZeros.summable_cellPot (h : IsCellZeros τ L ρ w) (z : ℂ) :
     Summable fun j ↦ cellPot τ L w j z := by
   have h1 : Summable fun j ↦ farBound L ρ N (j - ⌊z.re / L⌋) :=

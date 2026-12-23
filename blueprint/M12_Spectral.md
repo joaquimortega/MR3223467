@@ -17,3 +17,10 @@ Dependencies: M01; AnalysisToolkit `PaleyWiener.Spectrum` (`IsExpTypeLE.integral
 * Step 3: no partition of unity is needed, since `ψ = c₁ - c₀` with cut-offs `c₀` (near `0`) and `c₁` (beyond the band),
   so `χ_R - ψ = c₀ + (χ_R - c₁)`.
 * Step 4: the shorter argument (N-20) is used.
+* The kernels are the integrals `laplace φ z = ∫ φ(ξ) e^{-2πizξ} dξ` of compactly supported `φ`; integrating by parts
+  twice gives the decay `(1 + x²)⁻¹` with the factor `e^{2πb|y|}`.
+* Step 3 is split into `MemLip.exists_eq_integral_fourierInv` (the reproducing formula, with
+  `integral_fourierInv_mul_dilate`) and `MemLip.exists_norm_le_of_eq_integral` (integration by parts).
+* In Lemma 2 the boundedness of `f₂` follows from the Lipschitz bound, without Lemma 3.
+* `∫ 𝓕 φ = φ 0` and `∫ 𝓕⁻ φ = φ 0` are `SchwartzMap.integral_fourier_eq` and
+  `SchwartzMap.integral_fourierInv_eq_apply_zero` of Tau Ceti.

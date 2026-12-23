@@ -5,8 +5,7 @@ Authors: Joaquim Ortega-Cerdà
 -/
 module
 
-public import BandlimitedLipschitz.Basic
-public import BandlimitedLipschitz.Sequences
+public import BandlimitedLipschitz.Defs
 public import OrtegaCerdaSeip.Bernstein.NormalFamily
 public import TauCeti.Analysis.Complex.Conformal.Hurwitz
 
@@ -17,8 +16,7 @@ The bounds of a sine-type function in the whole plane and the distribution of it
 uses them in Section 5 without proof. See `blueprint/M11_SineType.md`.
 -/
 
-open Set Filter Topology AnalysisToolkit
-open scoped ENNReal NNReal
+open Set Filter Topology
 
 @[expose] public noncomputable section
 
@@ -39,6 +37,7 @@ private theorem IsSineType.exists_growth (hS : IsSineType S) :
     exact (le_max_left A 0).trans_lt ((lt_add_one _).trans_le (le_abs_self _)))
   exact hc.trans_le (le_of_mul_le_mul_right (h1.1.trans h1.2) (Real.exp_pos _))
 
+/-- `|S(z)| ≤ C e^{π |Im z|}` in the whole plane, by Phragmén-Lindelöf in a strip. -/
 theorem IsSineType.exists_norm_le (hS : IsSineType S) :
     ∃ C : ℝ, ∀ z : ℂ, ‖S z‖ ≤ C * Real.exp (Real.pi * |z.im|) := by
   obtain ⟨c, C, A, -, hC, hA, h⟩ := hS.exists_growth
@@ -163,6 +162,44 @@ theorem IsSineType.exists_le_norm (hS : IsSineType S) {κ : ℝ} (hκ : 0 < κ) 
   rw [norm_mul, Complex.norm_I, mul_one, Complex.norm_real, ← add_halves κ]
   exact add_lt_add hn (mem_ball_iff_norm.1 hw)
 
+/-- The mean of `π |Im z| + a` on a circle of radius `r` centred at height `B` is at least
+`a + π (r / 2 - B)`: the mean of the minorant `r sin² θ` of `r |sin θ|`. -/
+private lemma circleAverage_im_sq {w : ℂ} {B r : ℝ} (hwim : w.im = B) (hr0 : 0 < r) (a : ℝ) :
+    Real.circleAverage (fun z ↦ a + Real.pi * (r * ((z.im - B) / r) ^ 2 - B)) w r
+      = a + Real.pi * (r / 2 - B) := by
+  set g : ℂ → ℝ := fun z ↦ a + Real.pi * (r * ((z.im - B) / r) ^ 2 - B) with hg
+  have e : ∀ θ : ℝ, g (circleMap w r θ)
+      = (a - Real.pi * B) + Real.pi * r * Real.sin θ ^ 2 := by
+    intro θ
+    have : (circleMap w r θ).im = B + r * Real.sin θ := by
+      simp [circleMap, Complex.exp_ofReal_mul_I_im, hwim]
+    simp only [hg, this, add_sub_cancel_left, mul_div_cancel_left₀ _ hr0.ne']
+    ring
+  rw [Real.circleAverage_def]
+  simp only [e]
+  rw [intervalIntegral.integral_add intervalIntegrable_const
+      (Continuous.intervalIntegrable (by fun_prop) _ _),
+    intervalIntegral.integral_const, intervalIntegral.integral_const_mul, integral_sin_sq]
+  simp only [Real.sin_zero, Real.sin_two_pi, zero_mul, sub_zero, zero_add, smul_eq_mul]
+  field_simp
+  ring
+
+/-- The minorant of `|t|` used on the circle. -/
+private lemma mul_sq_sub_le_abs {t B r : ℝ} (hr0 : 0 < r) (hB : 0 ≤ B) (h : |t - B| ≤ r) :
+    r * ((t - B) / r) ^ 2 - B ≤ |t| := by
+  have h4 : |(t - B) / r| ≤ 1 := by
+    rw [abs_div, abs_of_pos hr0, div_le_one hr0]
+    exact h
+  have h5 : r * ((t - B) / r) ^ 2 ≤ |t - B| := by
+    have e : r * ((t - B) / r) ^ 2 = |t - B| * |(t - B) / r| := by
+      rw [abs_div, abs_of_pos hr0, div_pow, ← sq_abs (t - B)]
+      field_simp
+    rw [e]
+    exact mul_le_of_le_one_right (abs_nonneg _) h4
+  have h6 := abs_sub t B
+  rw [abs_of_nonneg hB] at h6
+  linarith
+
 /-- The zeros are relatively dense: every disc of a fixed radius centred on `ℝ` has one. -/
 theorem IsSineType.exists_zero_near (hS : IsSineType S) :
     ∃ G : ℝ, 0 < G ∧ ∀ x : ℝ, ∃ w, S w = 0 ∧ ‖w - x‖ ≤ G := by
@@ -211,7 +248,7 @@ theorem IsSineType.exists_zero_near (hS : IsSineType S) :
     rw [Real.log_mul hC'0.ne' (Real.exp_pos _).ne', Real.log_exp]
   -- the lower bound on the circle
   set g : ℂ → ℝ := fun z ↦
-    Real.log c₁ + Real.pi * (r * ((z.im - B) / r) ^ 2 - B) with hg
+    Real.log c₁ + Real.pi * (r * ((z.im - B) / r) ^ 2 - B)
   have hgc : Continuous g := by fun_prop
   have hgS : ∀ z ∈ Metric.sphere w |r|, g z ≤ Real.log ‖S z‖ := by
     intro z hz
@@ -222,37 +259,11 @@ theorem IsSineType.exists_zero_near (hS : IsSineType S) :
     rw [Real.log_mul hc₁.ne' (Real.exp_pos _).ne', Real.log_exp] at h2
     refine le_trans ?_ h2
     refine add_le_add le_rfl (mul_le_mul_of_nonneg_left ?_ Real.pi_pos.le)
-    have h3 : |z.im - B| ≤ r := by
-      rw [← hwim, ← Complex.sub_im]
-      exact (Complex.abs_im_le_norm _).trans (mem_sphere_iff_norm.1 hz).le
-    have h4 : |(z.im - B) / r| ≤ 1 := by
-      rw [abs_div, habs, div_le_one hr0]
-      exact h3
-    have h5 : r * ((z.im - B) / r) ^ 2 ≤ |z.im - B| := by
-      have e : r * ((z.im - B) / r) ^ 2 = |z.im - B| * |(z.im - B) / r| := by
-        rw [abs_div, habs, div_pow, ← sq_abs (z.im - B)]
-        field_simp
-      rw [e]
-      exact mul_le_of_le_one_right (abs_nonneg _) h4
-    have h6 := abs_sub z.im B
-    rw [abs_of_pos hB0] at h6
-    linarith
-  have hgavg : Real.circleAverage g w r = Real.log c₁ + Real.pi * (r / 2 - B) := by
-    have e : ∀ θ : ℝ, g (circleMap w r θ)
-        = (Real.log c₁ - Real.pi * B) + Real.pi * r * Real.sin θ ^ 2 := by
-      intro θ
-      have : (circleMap w r θ).im = B + r * Real.sin θ := by
-        simp [circleMap, Complex.exp_ofReal_mul_I_im, hwim]
-      simp only [hg, this, add_sub_cancel_left, mul_div_cancel_left₀ _ hr0.ne']
-      ring
-    rw [Real.circleAverage_def]
-    simp only [e]
-    rw [intervalIntegral.integral_add intervalIntegrable_const
-        (Continuous.intervalIntegrable (by fun_prop) _ _),
-      intervalIntegral.integral_const, intervalIntegral.integral_const_mul, integral_sin_sq]
-    simp only [Real.sin_zero, Real.sin_two_pi, zero_mul, sub_zero, zero_add, smul_eq_mul]
-    field_simp
-    ring
+    refine mul_sq_sub_le_abs hr0 hB0.le ?_
+    rw [← hwim, ← Complex.sub_im]
+    exact (Complex.abs_im_le_norm _).trans (mem_sphere_iff_norm.1 hz).le
+  have hgavg : Real.circleAverage g w r = Real.log c₁ + Real.pi * (r / 2 - B) :=
+    circleAverage_im_sq hwim hr0 _
   have hSint : CircleIntegrable (fun z ↦ Real.log ‖S z‖) w r := by
     refine ContinuousOn.circleIntegrable hr0.le ?_
     refine ContinuousOn.log (hS.differentiable.continuous.norm.continuousOn) fun z hz ↦ ?_

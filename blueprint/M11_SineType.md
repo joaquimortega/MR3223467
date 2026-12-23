@@ -15,3 +15,5 @@ Let `c, C, A` be the constants of `growth`; we may take `A ≥ 1`, `B = A + 1`.
 * In step 3 the mean of `|Im z|` on the circle is bounded below by `r/2 - B` (from `|sin θ| ≥ sin² θ`) instead of `(2/π) r - B`.
 * In step 2 the reduction is to a positive lower bound of `|S|` on `|Im z| ≤ A`, away from the zeros; the sequence satisfies `|S(z_n)| < 1/(n+1)`.
 * No result of M01 or M02 is needed.
+* The mean on the circle of step 3 is computed in `circleAverage_im_sq`.
+* `SineType.lean` imports only `Defs` from the paper.
