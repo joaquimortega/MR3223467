@@ -22,3 +22,16 @@ Signs and residues below are those of the corrected formulas (N-17, N-18).
    `hilbertSum(N) - g(x)/S(x) + g(0)/S(0) = (1/2π)(∫_{c'} - ∫_c)`. On the lines `|g/S| ≤ C` for `f₂`: the integral is at most `C|x|∫dt/(c²+t²)^{1/2}((c-x)²+t²)^{1/2} = O(1/|c|)`; for `f₁`, `|f₁(ζ)/S(ζ)| ≤ C(1+|ζ|)e^{-π|t|/2}`: `O(1/|c|)`. Both tend to `0` as `N → ∞`. (The paper takes circles `|ζ| = R`, which do not match the symmetric sums `|n| ≤ N`: N-21.) `s` here only has to keep the lines away from `Λ`, `0`, `x`.
 8. **"Only if".** `f ∈ B¹_π`, `a_n = f(l n)`: by 7 `regHilbert(β) = (f(β) - f(l m))/S(β) - f(0)/S(0)`, `m = lastBefore l β`, `|β - l m| ≤ G`, `|S(β)| ≥ c`: bounded by `‖f‖G/c + |f(0)/S(0)|`.
 9. **`eq_of_eqOn`.** `h = f - g`, zero on `Λ` and at `x`. By 7 the sums are `0`: `h(y)/S(y) = h(0)/S(0)` for all real `y ∉ Λ`. At `y = x` this gives `h(0) = 0`, so `h = 0` on `ℝ \ Λ`, hence everywhere.
+
+## Implementation notes
+
+All eight statements are proved. Files: `Traces/Estimates.lean` (gaps, sums, two integrals, exponential type from a
+bound of `f'`), `Traces/Blocks.lean` (the lines, items 1–3; `IsSineTypeSeq`, `lineKernel`, `IsBlockFamily` moved there
+with unchanged statements) and `Traces.lean` (items 4–9).
+* Item 2: no separate residue argument for the independence of `k_n` of the line: it follows from the identity of
+  `exists_block` at `z = 0` (`S 0 ≠ 0`). One has `Ψ_n = S · lineKernel S c + 1_{Re z > c} - 1_{c < 0}` off the line.
+* Item 3: the hypothesis on `b` gives only separation of `range l`; the gaps are deduced from it and `StrictMono l`.
+* Item 4: the single choice `κ = s` with `2s` below the gaps, `|l n|` and the distances to `x` (or to `B`) covers all
+  the conditions on the lines.
+* Item 7: the two pieces `f₁`, `f₂` are treated by one lemma, for
+  `|g ζ| ≤ A (1 + |ζ| e^{-π|Im ζ|/2}) e^{π|Im ζ|}`.
