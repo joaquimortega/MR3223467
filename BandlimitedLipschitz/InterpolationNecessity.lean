@@ -163,7 +163,7 @@ private theorem interpWith_translate (h : InterpWith τ Λ K) (t : ℝ) :
 /-- **Claim 8.** A weak limit of translates of a separated interpolating sequence is interpolating,
 with `K₀(Γ) ≤ K₀(Λ)`. -/
 theorem IsInterpolating.of_mem_weakLimits (hτ : 0 < τ) (h : IsInterpolating τ Λ)
-    (hΛ : IsSeparated Λ) {Γ : Set ℝ} (hΓ : Γ ∈ weakLimits Λ) :
+    {Γ : Set ℝ} (hΓ : Γ ∈ weakLimits Λ) :
     IsInterpolating τ Γ ∧ interpConst τ Γ ≤ interpConst τ Λ := by
   obtain ⟨x, hx⟩ := hΓ
   have htop : interpConst τ Λ ≠ ∞ := (isInterpolating_iff_interpConst_ne_top hτ.le).mp h
