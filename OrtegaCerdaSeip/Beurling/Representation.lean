@@ -3,10 +3,12 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Bernstein.Sinc
-import OrtegaCerdaSeip.Foundations.Basic
-import OrtegaCerdaSeip.Interpolation.Basic
-import OrtegaCerdaSeip.Sampling.Lemma5
+module
+
+public import OrtegaCerdaSeip.Bernstein.Sinc
+public import OrtegaCerdaSeip.Foundations.Basic
+public import OrtegaCerdaSeip.Interpolation.Basic
+public import OrtegaCerdaSeip.Sampling.Lemma5
 
 /-!
 # M17 (Stability) — Decaying approximants and the representation of point evaluations
@@ -37,7 +39,7 @@ functions of `𝓑_τ` by an `ℓ¹(Λ)` vector of norm `≤ C`.
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
 
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OCS
 
@@ -206,7 +208,7 @@ theorem exists_clm_comp_eq_of_norm_le {𝕜 X E : Type*} [RCLike 𝕜] [AddCommG
         Submodule.Quotient.mk x := by
       rw [LinearEquiv.symm_apply_eq]
       exact Subtype.ext (LinearMap.quotKerEquivRange_apply_mk T x).symm
-    simp only [L, LinearMap.coe_comp, Function.comp_apply, LinearEquiv.coe_coe, this,
+    simp only [L, LinearMap.coe_comp, Function.comp_apply, LinearEquiv.coe_toLinearMap, this,
       Submodule.liftQ_apply]
   have hLb : ∀ v, ‖L v‖ ≤ C * ‖v‖ := by
     rintro ⟨_, x, rfl⟩
@@ -236,12 +238,12 @@ submodule `D ⊆ 𝓑_τ`. -/
 private def samplingOp (hτ : 0 ≤ τ) (Λ : Set ℂ) (D : Submodule ℂ (ℂ → ℂ))
     (hD : ∀ f ∈ D, MemBernstein τ f) : D →ₗ[ℂ] lp (fun _ : Λ ↦ ℂ) ∞ where
   toFun f := ⟨fun w ↦ (f : ℂ → ℂ) w * Real.exp (-τ * |(w : ℂ).im|), memℓp_infty <| by
-    obtain ⟨M, -, hM⟩ := (hD f f.2).exists_bound
+    obtain ⟨M, -, hM⟩ := (hD f f.property).exists_bound
     refine ⟨M, ?_⟩
     rintro _ ⟨w, rfl⟩
     dsimp only
     rw [norm_mul_ofReal_exp]
-    exact (hD f f.2).norm_mul_exp_le hτ hM w⟩
+    exact (hD f f.property).norm_mul_exp_le hτ hM w⟩
   map_add' f g := lp.ext <| funext fun w ↦ by
     change ((f + g : D) : ℂ → ℂ) w * _ = (f : ℂ → ℂ) w * _ + (g : ℂ → ℂ) w * _
     rw [Submodule.coe_add, Pi.add_apply, add_mul]
@@ -273,7 +275,7 @@ theorem exists_coeff_of_submodule (hτ : 0 ≤ τ) {Λ : Set ℂ} {C : ℝ≥0}
   let T := samplingOp hτ Λ D hD
   let φ : D →ₗ[ℂ] ℂ := LinearMap.proj (R := ℂ) (φ := fun _ : ℂ ↦ ℂ) (x₀ : ℂ) ∘ₗ D.subtype
   have hφ : ∀ f, ‖φ f‖ ≤ C * ‖T f‖ := fun f ↦
-    hC f f.2 _ (norm_nonneg (T f)) fun w hw ↦ by
+    hC f f.property _ (norm_nonneg (T f)) fun w hw ↦ by
       have := lp.norm_apply_le_norm ENNReal.top_ne_zero (T f) ⟨w, hw⟩
       rwa [samplingOp_apply, norm_mul_ofReal_exp] at this
   obtain ⟨ψ, hψC, hψ⟩ := exists_clm_comp_eq_of_norm_le T φ C.coe_nonneg hφ
@@ -369,7 +371,7 @@ theorem hasSum_of_truncation {Λ : Set ℂ} (hfin : ∀ R : ℝ, (Λ ∩ closedB
   rw [dist_comm, dist_eq_norm]
   refine lt_of_le_of_lt (hest F hη.le fun w hw ↦ hR w ?_) hCη
   by_contra h
-  exact hw (hF (hfinR.mem_toFinset.2 ⟨w.2, mem_closedBall_zero_iff.2 (not_lt.1 h)⟩))
+  exact hw (hF (hfinR.mem_toFinset.2 ⟨w.property, mem_closedBall_zero_iff.2 (not_lt.1 h)⟩))
 
 /-- **Lemma 2.1** (Hahn–Banach replaces balayage).  Let `Λ` be locally finite and sampling for
 `𝓑_τ` with constant `C`, and `x₀ ∈ ℝ`.  There are `a : Λ → ℂ` with `∑_{λ ∈ F} |a(λ)| ≤ C` for

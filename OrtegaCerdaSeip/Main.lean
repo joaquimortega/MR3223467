@@ -3,14 +3,16 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Necessity.Density
-import OrtegaCerdaSeip.Sufficiency.Theorem1
-import OrtegaCerdaSeip.Lemma3.Main
-import OrtegaCerdaSeip.Lemma4.Main
-import OrtegaCerdaSeip.Sampling.Density
-import OrtegaCerdaSeip.Interpolation.Basic
-import OrtegaCerdaSeip.Beurling.Lemma2
-import OrtegaCerdaSeip.Sampling.Sufficiency
+module
+
+public import OrtegaCerdaSeip.Necessity.Density
+public import OrtegaCerdaSeip.Sufficiency.Theorem1
+public import OrtegaCerdaSeip.Lemma3.Main
+public import OrtegaCerdaSeip.Lemma4.Main
+public import OrtegaCerdaSeip.Sampling.Density
+public import OrtegaCerdaSeip.Interpolation.Basic
+public import OrtegaCerdaSeip.Beurling.Lemma2
+public import OrtegaCerdaSeip.Sampling.Sufficiency
 
 /-!
 # M15 — Main results
@@ -33,7 +35,7 @@ result, so that `import OrtegaCerdaSeip.Main` makes all statements of
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
 
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OCS
 

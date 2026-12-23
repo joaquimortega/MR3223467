@@ -3,9 +3,11 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Beurling.Representation
-import OrtegaCerdaSeip.Beurling.WeakLimits
-import OrtegaCerdaSeip.Sampling.Density
+module
+
+public import OrtegaCerdaSeip.Beurling.Representation
+public import OrtegaCerdaSeip.Beurling.WeakLimits
+public import OrtegaCerdaSeip.Sampling.Density
 
 /-!
 # M17 (Stability) — Beurling's stability theorem for complex sequences
@@ -47,7 +49,7 @@ complex-sequence form of Theorem 4 without proof; it is the `Prop` `BeurlingStab
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
 
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OCS
 
@@ -170,7 +172,7 @@ theorem IsDecayingSamplingConst.isSamplingConst (hτ : 0 < τ)
         refine tsum_of_norm_bounded (hsa.mul_right B).hasSum fun w ↦ ?_
         rw [norm_mul, norm_mul_ofReal_exp]
         gcongr
-        exact hB w w.2
+        exact hB w w.property
     _ = (∑' w : Λ, ‖a w‖) * B := tsum_mul_right
     _ ≤ C * B := by gcongr
 

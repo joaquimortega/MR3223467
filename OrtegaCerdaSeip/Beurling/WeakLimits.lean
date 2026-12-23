@@ -3,9 +3,11 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Necessity.SepCarleson
-import OrtegaCerdaSeip.Bernstein.NormalFamily
-import OrtegaCerdaSeip.Carleson.Sequences
+module
+
+public import OrtegaCerdaSeip.Necessity.SepCarleson
+public import OrtegaCerdaSeip.Bernstein.NormalFamily
+public import OrtegaCerdaSeip.Carleson.Sequences
 
 /-!
 # M16 (Beurling) — Weak limits of translates
@@ -42,7 +44,7 @@ Ultrafilter limits always exist in compact sets, so no subsequence is ever extra
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
 
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OCS
 

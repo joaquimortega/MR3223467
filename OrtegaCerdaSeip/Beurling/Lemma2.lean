@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Beurling.Stability
-import OrtegaCerdaSeip.Necessity.Density
+module
+
+public import OrtegaCerdaSeip.Beurling.Stability
+public import OrtegaCerdaSeip.Necessity.Density
 
 /-!
 # M18 — Beurling's Lemma 2 for complex sequences
@@ -26,10 +28,10 @@ The proofs follow the draft written by referee rv5 (`reviews/rv5_M18_M19.md`) to
 `blueprint/M18_Lemma2.md` by writing them out.
 -/
 
-noncomputable section
-
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
+
+@[expose] public noncomputable section
 
 namespace OCS
 
@@ -151,7 +153,6 @@ theorem IsInterpolatingWithConst.exists_rho_pos (hτ : 0 < τ) (h : IsInterpolat
   rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (by positivity), one_div_mul_eq_div,
     div_le_one (by positivity)]
   linarith [hM x]
-
 
 /-! ### §2. Beurling's Lemma 2 (his Lemma 5) -/
 

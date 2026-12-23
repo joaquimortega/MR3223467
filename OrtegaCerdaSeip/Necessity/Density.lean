@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Necessity.SepCarleson
-import OrtegaCerdaSeip.Carleson.Sequences
+module
+
+public import OrtegaCerdaSeip.Necessity.SepCarleson
+public import OrtegaCerdaSeip.Carleson.Sequences
 
 /-!
 # M11 (Necessity) — An interpolating sequence has `D⁺(Λ) < τ/π`
@@ -38,7 +40,7 @@ Proof of (1):
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
 
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OCS
 

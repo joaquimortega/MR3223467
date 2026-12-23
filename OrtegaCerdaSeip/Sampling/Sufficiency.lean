@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Necessity.Density
-import OrtegaCerdaSeip.Beurling.WeakLimits
+module
+
+public import OrtegaCerdaSeip.Necessity.Density
+public import OrtegaCerdaSeip.Beurling.WeakLimits
 
 /-!
 # M19 — Theorem 2, sufficiency
@@ -47,7 +49,7 @@ The counting property is always stated as
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
 
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OCS
 

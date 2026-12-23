@@ -3,8 +3,10 @@ Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Joaquim Ortega-Cerdà
 -/
-import OrtegaCerdaSeip.Sampling.Lemma5
-import OrtegaCerdaSeip.Bernstein.Sinc
+module
+
+public import OrtegaCerdaSeip.Sampling.Lemma5
+public import OrtegaCerdaSeip.Bernstein.Sinc
 
 /-!
 # M08 (Sampling) — `D⁻(Λ) ≥ τ/π` for sampling sequences, and the necessity in Theorem 2
@@ -27,7 +29,7 @@ The paper writes `D⁻(Λ) ≥ τ` and `D⁻(Λ) = τ - ε`; with its own defini
 open MeasureTheory Metric Set Complex Filter Topology
 open scoped ENNReal NNReal ComplexConjugate
 
-noncomputable section
+@[expose] public noncomputable section
 
 namespace OCS
 
@@ -99,7 +101,7 @@ theorem IsSamplingConst.mul_le_of_rect {τ δ r R t : ℝ} {Λ : Set ℂ} {C : �
     (hC : IsSamplingConst τ Λ C) (hδ : 0 < δ) (hR : 2 * r < R) (hfin : (Λ ∩ rect t R r).Finite)
     (htype : Real.pi * hfin.toFinset.card / (R - 2 * r) + δ ≤ τ) : δ * r ≤ C := by
   rcases le_or_gt r 0 with hr | hr
-  · nlinarith [C.2]
+  · nlinarith [C.property]
   set s := hfin.toFinset
   set P := R - 2 * r with hPdef
   have hP : 0 < P := by rw [hPdef]; linarith
