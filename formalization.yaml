@@ -1,0 +1,316 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# formalization.yaml (v0.4): repo-root metadata for this formalization project.
+
+version: "v0.4"
+
+project:
+  name: "Bandlimited Lipschitz functions (Lyubarskii, Ortega-Cerdà 2014)"
+  description: >-
+    A Lean 4 / Mathlib formalization of Yu. Lyubarskii, J. Ortega-Cerdà, "Bandlimited Lipschitz functions",
+    Appl. Comput. Harmon. Anal. 37 (2014), 307–324 (MR3223467).
+
+    Proved here: the main theorems and all the numbered statements of the paper, for the space of entire functions of
+    exponential type at most π with bounded derivative on the real line. Theorem 1: a sequence of real points is
+    interpolating if and only if it is a union of two disjoint separated sequences and its upper density is less than 1.
+    Theorem 2 (and 3): it is sampling if and only if it contains such a union with lower density greater than 1.
+    Theorem 4: the traces on the zeros of a sine-type function are described by a regularized discrete Hilbert transform.
+    There is no literature hypothesis: Beurling's theorems for the Bernstein space, Bernstein's inequality, and the
+    functions with prescribed zeros of Ortega-Cerdà and Seip are proved too.
+
+    Different from the paper: Claim 4 needs a stronger condition than closeness in the Hausdorff distance, and some proofs
+    are corrected (signs, uniform constants, choice of the lines of integration). The main theorems are as printed.
+
+    Not formalized: the remark of the introduction on functions of BMO, quoted from the literature, and the general remarks
+    without a precise statement.
+
+    Techniques. Normal families along ultrafilters for the weak limits of Beurling; the Baire category theorem for the
+    interpolation constant; a logarithmic potential with vanishing moments for the functions with prescribed zeros; the
+    residue theorem in a strip for the elementary blocks and for the discrete Hilbert transform; Schwartz functions for
+    the spectral gap.
+
+    The formalization was directed by one of the authors of the paper. NOTEBOOK.md records the corrections and
+    clarifications; a corrected version of the paper is fixed/bandlimited_lipschitz_fixed.pdf.
+  authors:
+    - "Claude Opus 5.6 and Claude Sonnet 5.6 (Anthropic), multi-agent run in Claude Code"
+    - "Joaquim Ortega-Cerdà (direction)"
+  responsible_maintainers:
+    - "Joaquim Ortega-Cerdà"
+  license: "Apache-2.0"
+
+repository:
+  role: "substantive-development"
+
+sources:
+  - title: "Bandlimited Lipschitz functions"
+    authors: ["Yurii Lyubarskii", "Joaquim Ortega-Cerdà"]
+    id: "doi:10.1016/j.acha.2014.01.001"
+    type: "article"
+    location: "pp. 307–324 (whole paper)"
+    relationship: "formalizes"
+    note: >-
+      The printed version is authoritative, except for the errors recorded in NOTEBOOK.md.
+    author_endorsement: "participated"
+
+related_formalizations:
+  - id: "https://github.com/joaquimortega/AnalysisToolkit"
+    relationship: "builds-on"
+    note: >-
+      Library of the same author, Lake dependency (v0.3.0); it brings Mathlib and Tau Ceti.
+  - id: "https://github.com/joaquimortega/MR1682065"
+    relationship: "builds-on"
+    note: >-
+      Beurling's theorems for the Bernstein space; the files used are copied in OrtegaCerdaSeip/ (see VENDORED.md there).
+
+classification:
+  arxiv: ["math.CV", "math.CA"]
+  msc2020: ["30D10", "30D15", "42C15", "94A20"]
+
+status:
+  scope: >-
+    Proved: the three main theorems and all the numbered statements of the paper (Claim 4 with a corrected hypothesis).
+    About 12000 lines in BandlimitedLipschitz/ (21 files), and the vendored library OrtegaCerdaSeip/; no sorry,
+    axiom or native_decide; no linter warning with the Mathlib standard set; 9 main theorems checked by lake
+    comparator.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "BandLip.theorem1"
+      file: "BandlimitedLipschitz/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.theorem2"
+      file: "BandlimitedLipschitz/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.theorem4"
+      file: "BandlimitedLipschitz/Main.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.isSampling_iff"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.isInterpolating_of_upperDensity_lt"
+      file: "BandlimitedLipschitz/InterpolationSufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.IsSineTypeSeq.tendsto_hilbertSum"
+      file: "BandlimitedLipschitz/Traces.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.MemLip.exists_add"
+      file: "BandlimitedLipschitz/Spectral.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.MemLip.lowerStripDensity_zeros_eq_zero"
+      file: "BandlimitedLipschitz/Zeros.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.exists_not_memBernstein_lt_limsup"
+      file: "BandlimitedLipschitz/Zeros.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BandLip.IsSampling.exists_nonempty_inter_Ioo"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsSampling.lt_lowerDensity_of_isSeparated"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.abs_inv_samplingConst_sub_lt"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.abs_inv_samplingConst_union_sub_le"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsSampling.exists_subset_encard_le_two"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsSampling.exists_separated_image"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsSampling.exists_isSampling_dilation"
+      file: "BandlimitedLipschitz/Sampling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsInterpolating.exists_interpWith"
+      file: "BandlimitedLipschitz/Interpolation.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsInterpolating.exists_encard_le_two"
+      file: "BandlimitedLipschitz/Interpolation.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsInterpolating.shiftSecond"
+      file: "BandlimitedLipschitz/Interpolation.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsInterpolating.mono"
+      file: "BandlimitedLipschitz/Interpolation.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.exists_interpWith_insert"
+      file: "BandlimitedLipschitz/InterpolationNecessity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsInterpolating.of_mem_weakLimits"
+      file: "BandlimitedLipschitz/InterpolationNecessity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsInterpolating.exists_lt_rho"
+      file: "BandlimitedLipschitz/InterpolationNecessity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsInterpolating.exists_dual_functions"
+      file: "BandlimitedLipschitz/InterpolationNecessity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.exists_isMultiplier"
+      file: "BandlimitedLipschitz/Multiplier.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.exists_elementary_solutions"
+      file: "BandlimitedLipschitz/InterpolationSufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.exists_tendstoLocallyUniformly_sum"
+      file: "BandlimitedLipschitz/InterpolationSufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.isInterpolating_of_isSeparated"
+      file: "BandlimitedLipschitz/InterpolationSufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.isInterpolating_union"
+      file: "BandlimitedLipschitz/InterpolationSufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsBlockFamily.exists_tendstoLocallyUniformly"
+      file: "BandlimitedLipschitz/Traces/Blocks.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsSineTypeSeq.exists_memLip_of_bounded"
+      file: "BandlimitedLipschitz/Traces.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.IsSineTypeSeq.eq_of_eqOn"
+      file: "BandlimitedLipschitz/Traces.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.MemLip.memBernstein_of_hasSpectralGap"
+      file: "BandlimitedLipschitz/Spectral.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.beurling_sampling"
+      file: "BandlimitedLipschitz/Beurling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+    - declaration: "BandLip.beurling_interpolation"
+      file: "BandlimitedLipschitz/Beurling.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-6"]
+      framework: "Claude Code"
+      tool_setup: >-
+        One coordinator session: design, definitions, statements, a proof document per module, merging,
+        the corrected paper. Two independent referee agents for the scaffold (rvA, rvB).
+        Each agent worked in its own git worktree with a memory-capped build
+        wrapper; a script checked at every merge that no reviewed statement changed (in two auxiliary
+        results superfluous hypotheses were removed at the end).
+      cost:
+        wall_time: "about 1.5 hours"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only; Lean builds on one Linux workstation"
+      prompting_notes: >-
+        Guides for implementers and reviewers (blueprint/GUIDE_*.md); statements frozen after review.
+    - method: "agent"
+      models: ["claude-sonnet-5-6"]
+      framework: "Claude Code"
+      tool_setup: >-
+        Implementers: port of vendored files (1 agent), proofs of the reviewed scaffold from the module documents (9 agents);
+        quality pass (4 agents);
+        independent referee of the final statements and documents (rv2).
+      cost:
+        wall_time: "included above"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only"
+  spend_usd: "subscription-based usage"
+
+fidelity:
+  divergences: >-
+    The three main theorems are as printed. A sequence is a set of real numbers; for Theorem 4, a strictly increasing
+    function on the integers. Norms, constants and densities that can be infinite are in [0, ∞]. The auxiliary results are
+    for any type τ in place of π. Claim 4 is proved for displacements of the points, and for the Hausdorff distance if it is
+    small compared with the separation; as printed it is false. blueprint/README.md and NOTEBOOK.md have the details.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Independent Claude Opus 5.6 referee agents (reviews/rvA_M01-M07, reviews/rvB_M08-M14)"
+    - "Independent Claude Sonnet 5.6 referee agent (reviews/rv2_final)"
+  notes: >-
+    The definitions, the statements and the proof documents were reviewed before the implementation, and the final
+    statements and documents at the end. The main statements are checked by lake comparator against the self-contained
+    BandlimitedLipschitzChallenge.lean.
+
+alignment:
+  namespace: "BandLip"
+  note: "Definitions: BandlimitedLipschitz/Defs.lean, and in the modules that use them. Correspondence with the paper: README.md."
+
+acknowledgements: >-
+  Mathlib; Tau Ceti (TauCetiProject); leanprover/comparator; the formalization.yaml schema of the
+  mathlib-initiative.

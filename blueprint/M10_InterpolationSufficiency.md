@@ -21,9 +21,9 @@ Dependencies: M01, M02, M03 (`beurling_interpolation`), M06 (Claim 10), M08, M09
 
 * No deviation from the steps above. Private lemmas of step 1: `exists_gap`, `exists_encard_inter_Icc_le`, `exists_lines`,
   `norm_dslope_le`, `norm_dslope_le_of_near` (upper bound of `q_k`), `exp_half_le_mul_norm_dslope`,
-  `exp_half_le_mul_norm_dslope_of_strip` (lower bound on the strip), `discConst`, `norm_lineCauchy_le_of_near`, `exists_far_line`,
+  `exp_half_le_mul_norm_dslope_of_strip` (lower bound on the strip), `discConst`, `norm_lineCauchy_le_of_near`, `exists_abs_sub_eq_le_abs_sub` (in `Sequences.lean`),
   `exists_solution` (block, values on `l`, derivative bound by Cauchy's inequality with the farther line).
-* Step 2: `memBernstein_of_norm_le`, `exists_tsum_le`, `tendstoUniformlyOn_sum_mul` (Weierstrass test).
+* Step 2: `memBernstein_of_norm_le`, `exists_tsum_inv_one_add_sq_le` (in `Sequences.lean`), `tendstoUniformlyOn_sum_mul` (Weierstrass test).
 * Step 3: `exists_strictMono_of_lowerDensity_pos` (enumeration and bounded gaps, used again in step 5).
 * Step 4: `ne_zero_of_notMem`, `exists_bound_quotient`, `memLip_add_mul`.
 * Step 5: `exists_encard_inter_Ioo_union_le_two`, `isSeparated_range_two_mul_add`, `range_eq_union_range_two_mul`.
