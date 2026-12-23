@@ -553,26 +553,30 @@ theorem density_half {l : ℤ → ℝ} (hl : StrictMono l) (i : ℤ)
     · rwa [ENNReal.div_eq_inv_mul]
   exact ⟨half _ _ h1.2 h2.2, half _ _ h1.1 h2.1⟩
 
-/-- A union of two separated sequences has a bounded number of points in the intervals of length
-one. -/
-private theorem exists_encard_inter_Icc_le
-    (hΛ : ∃ ε : ℝ, 0 < ε ∧ ∀ x : ℝ, (Λ ∩ Ioo x (x + ε)).encard ≤ 2) :
+/-- A separated set has a bounded number of points in the intervals of length one. -/
+theorem IsSeparated.exists_encard_inter_Icc_le (h : IsSeparated Λ) :
     ∃ N : ℕ, ∀ x : ℝ, (Λ ∩ Icc x (x + 1)).encard ≤ N := by
-  obtain ⟨Λ₁, Λ₂, h₁, h₂, -, rfl⟩ := exists_separated_union_iff.2 hΛ
-  have one : ∀ M : Set ℝ, IsSeparated M → ∃ N : ℕ, ∀ x : ℝ, (M ∩ Icc x (x + 1)).encard ≤ N := by
-    intro M hM
-    have hM' : AnalysisToolkit.IsSeparatedFor dist M := by
-      simpa only [AnalysisToolkit.IsSeparatedFor, Real.dist_eq, IsSeparated] using hM
-    obtain ⟨N, hN⟩ := hM'.exists_encard_inter_ball_le 1
-    refine ⟨N, fun x ↦ (encard_le_encard (inter_subset_inter_right _ fun z hz ↦ ?_)).trans
-      (hN (x + 1 / 2))⟩
-    rw [Metric.mem_ball, Real.dist_eq, abs_lt]
-    constructor <;> linarith [hz.1, hz.2]
-  obtain ⟨N₁, hN₁⟩ := one Λ₁ h₁
-  obtain ⟨N₂, hN₂⟩ := one Λ₂ h₂
-  refine ⟨N₁ + N₂, fun x ↦ ?_⟩
-  rw [union_inter_distrib_right, Nat.cast_add]
-  exact (encard_union_le _ _).trans (add_le_add (hN₁ x) (hN₂ x))
+  have h' : AnalysisToolkit.IsSeparatedFor dist Λ := by
+    simpa only [AnalysisToolkit.IsSeparatedFor, Real.dist_eq, IsSeparated] using h
+  obtain ⟨N, hN⟩ := h'.exists_encard_inter_ball_le 1
+  refine ⟨N, fun x ↦ (encard_le_encard (inter_subset_inter_right _ fun z hz ↦ ?_)).trans
+    (hN (x + 1 / 2))⟩
+  rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+  constructor <;> linarith [hz.1, hz.2]
+
+/-- If the long intervals have at most `d R` points, the intervals of length one have a bounded
+number of points. -/
+private theorem exists_encard_inter_Icc_le_of_forall_le {d R₀ : ℝ}
+    (h : ∀ R : ℝ, R₀ ≤ R → ∀ x : ℝ,
+      ((Λ ∩ Ioo x (x + R)).encard : ℝ≥0∞) ≤ ENNReal.ofReal (d * R)) :
+    ∃ N : ℕ, ∀ x : ℝ, (Λ ∩ Icc x (x + 1)).encard ≤ N := by
+  refine ⟨⌈d * max R₀ 3⌉₊, fun x ↦ ?_⟩
+  have h3 : 3 ≤ max R₀ 3 := le_max_right _ _
+  have hsub : Λ ∩ Icc x (x + 1) ⊆ Λ ∩ Ioo (x - 1) (x - 1 + max R₀ 3) :=
+    inter_subset_inter_right _ fun z hz ↦ ⟨by linarith [hz.1], by linarith [hz.2]⟩
+  refine (encard_le_encard hsub).trans (ENat.toENNReal_le.1 ((h _ (le_max_left _ _) _).trans ?_))
+  rw [ENat.toENNReal_coe, ← ENNReal.ofReal_natCast]
+  exact ENNReal.ofReal_le_ofReal (Nat.le_ceil _)
 
 /-- A sequence with one point `t j` in each `[j L, j L + 1]`, `L ≥ 4`, has gaps at least `3`. -/
 private theorem three_le_sub_of_mem_window {t : ℤ → ℝ} {L : ℝ} (hL : 4 ≤ L)
@@ -679,13 +683,12 @@ private theorem lowerDensity_range_pos_of_mem_window {t : ℤ → ℝ} {L : ℝ}
 /-- **Corollary 5**, the geometric part: a sequence with `D⁺(Λ) < d` can be completed to one with
 positive lower density, without points close to `Λ`. -/
 theorem exists_union_lowerDensity_pos {d : ℝ} (hd : 0 < d)
-    (hΛ : ∃ ε : ℝ, 0 < ε ∧ ∀ x : ℝ, (Λ ∩ Ioo x (x + ε)).encard ≤ 2)
     (hD : upperDensity Λ < ENNReal.ofReal d) :
     ∃ T : Set ℝ, Disjoint Λ T ∧ IsSeparated T ∧
       (∃ κ : ℝ, 0 < κ ∧ ∀ x ∈ Λ, ∀ t ∈ T, κ ≤ |x - t|) ∧
       upperDensity (Λ ∪ T) < ENNReal.ofReal d ∧ 0 < lowerDensity (Λ ∪ T) := by
   obtain ⟨d', hd'0, hd', R₀, hR₀, hup⟩ := (upperDensity_lt_iff hd).1 hD
-  obtain ⟨N, hN⟩ := exists_encard_inter_Icc_le hΛ
+  obtain ⟨N, hN⟩ := exists_encard_inter_Icc_le_of_forall_le hup
   -- the new points are one in each window `[j L, j L + 1]`, away from `Λ`
   set L : ℝ := max 4 (4 / (d - d'))
   have hL4 : 4 ≤ L := le_max_left _ _

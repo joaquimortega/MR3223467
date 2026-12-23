@@ -37,37 +37,6 @@ private lemma exists_gap (hl : StrictMono l) (hs : IsSeparated (range l)) :
   have := h _ (mem_range_self (k + 1)) _ (mem_range_self k) hk.ne'
   rwa [abs_of_pos (sub_pos.2 hk)] at this
 
-/-- A separated set has a bounded number of points in the intervals of length one. -/
-private lemma exists_encard_inter_Icc_le (hs : IsSeparated Λ) :
-    ∃ N : ℕ, ∀ x : ℝ, (Λ ∩ Icc x (x + 1)).encard ≤ N := by
-  obtain ⟨δ, hδ, h⟩ := hs
-  refine ⟨⌊1 / δ⌋₊ + 1, fun x ↦ ?_⟩
-  have hmap : MapsTo (fun y ↦ ⌊(y - x) / δ⌋₊) (Λ ∩ Icc x (x + 1))
-      (Finset.range (⌊1 / δ⌋₊ + 1) : Set ℕ) := by
-    intro y hy
-    rw [Finset.coe_range, mem_Iio, Nat.lt_succ_iff]
-    refine Nat.floor_le_floor ?_
-    gcongr
-    linarith [hy.2.2]
-  have hinj : InjOn (fun y ↦ ⌊(y - x) / δ⌋₊) (Λ ∩ Icc x (x + 1)) := by
-    intro y hy y' hy' he
-    by_contra hne
-    have hu : 0 ≤ (y - x) / δ := div_nonneg (sub_nonneg.2 hy.2.1) hδ.le
-    have hu' : 0 ≤ (y' - x) / δ := div_nonneg (sub_nonneg.2 hy'.2.1) hδ.le
-    have h3 : |(y - x) / δ - (y' - x) / δ| < 1 := by
-      have a1 := Nat.floor_le hu
-      have a2 := Nat.lt_floor_add_one ((y - x) / δ)
-      have a3 := Nat.floor_le hu'
-      have a4 := Nat.lt_floor_add_one ((y' - x) / δ)
-      simp only at he
-      rw [he] at a1 a2
-      rw [abs_lt]
-      constructor <;> linarith
-    rw [← sub_div, abs_div, abs_of_pos hδ, div_lt_one hδ, sub_sub_sub_cancel_right] at h3
-    exact absurd h3 (not_lt.2 (h y hy.1 y' hy'.1 hne))
-  refine (encard_le_encard_of_injOn hmap hinj).trans ?_
-  rw [encard_coe_eq_coe_finsetCard, Finset.card_range]
-
 /-- The lines `Re z = c k`, in the gaps of `l`, away from `l` and from the real parts of the
 additional zeros. -/
 private lemma exists_lines (hl : StrictMono l) (hs : IsSeparated (range l)) {Z : Set ℂ}
@@ -77,7 +46,7 @@ private lemma exists_lines (hl : StrictMono l) (hs : IsSeparated (range l)) {Z :
       (∀ j : ℤ, κ ≤ |c k - l j|) ∧ ∀ w ∈ Z, κ ≤ |c k - w.re| := by
   obtain ⟨δ, hδ, hgap⟩ := exists_gap hl hs
   obtain ⟨N, hN⟩ := hZ
-  obtain ⟨N', h1⟩ := exists_encard_inter_Icc_le hs
+  obtain ⟨N', h1⟩ := hs.exists_encard_inter_Icc_le
   obtain ⟨κ, hκ, hc⟩ := exists_mem_Ioo_forall_le_abs_sub (N' + N) hδ
   have hP : ∀ x : ℝ, ((range l ∪ Complex.re '' Z) ∩ Icc x (x + 1)).encard
       ≤ (N' + N : ℕ) := by
@@ -910,7 +879,7 @@ theorem isInterpolating_of_upperDensity_lt (hτ : 0 < τ)
     (h2 : ∃ ε : ℝ, 0 < ε ∧ ∀ x : ℝ, (Λ ∩ Ioo x (x + ε)).encard ≤ 2)
     (hD : upperDensity Λ < ENNReal.ofReal (τ / Real.pi)) : IsInterpolating τ Λ := by
   obtain ⟨T, -, hTs, ⟨κ, hκ, hdist⟩, hDu, hDl⟩ :=
-    exists_union_lowerDensity_pos (div_pos hτ Real.pi_pos) h2 hD
+    exists_union_lowerDensity_pos (div_pos hτ Real.pi_pos) hD
   set Γ : Set ℝ := Λ ∪ T
   refine (IsInterpolating.mono hτ (?_ : IsInterpolating τ Γ) subset_union_left).1
   have h2Γ : ∃ ε : ℝ, 0 < ε ∧ ∀ x : ℝ, (Γ ∩ Ioo x (x + ε)).encard ≤ 2 :=
