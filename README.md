@@ -22,9 +22,11 @@ The three main theorems and all the numbered statements of the paper, with compl
 | Corollaries 1, 2, 3 | `IsSampling.exists_subset_encard_le_two`, `IsSampling.exists_separated_image`, `IsSampling.exists_isSampling_dilation` | `Sampling.lean` |
 | p. 309: the interpolation constant `K₀`; Claims 5, 6, 10 | `IsInterpolating.exists_interpWith`; `IsInterpolating.exists_encard_le_two`, `IsInterpolating.shiftSecond`, `IsInterpolating.mono` | `Interpolation.lean` |
 | Claims 7, 8, 9; the functions `f_λ` of (4), (5) | `exists_interpWith_insert`, `IsInterpolating.of_mem_weakLimits`, `IsInterpolating.exists_lt_rho`; `IsInterpolating.exists_dual_functions` | `InterpolationNecessity.lean` |
-| Lemma 1, Claim 11, and the splitting (14), (15) | `isInterpolating_of_isSeparated`, `exists_tendstoLocallyUniformly_sum`, `isInterpolating_union` | `InterpolationSufficiency.lean` |
-| Claims 12, 13; the Hilbert transform of a trace | `IsBlockFamily.exists_tendstoLocallyUniformly`, `IsSineTypeSeq.tendsto_hilbertSum` | `Traces.lean` |
+| Lemma 1, the functions (9), Claim 11, and the splitting (14), (15) | `isInterpolating_of_isSeparated`, `exists_elementary_solutions`, `exists_tendstoLocallyUniformly_sum`, `isInterpolating_union` | `InterpolationSufficiency.lean` |
+| The functions (24), Claim 12; Claim 13 with the "if" part of Theorem 4 | `IsSineTypeSeq.exists_isBlockFamily`, `IsBlockFamily.exists_tendstoLocallyUniformly`; `IsSineTypeSeq.exists_memLip_of_bounded` | `Traces/Blocks.lean`, `Traces.lean` |
+| p. 319, 322: the limit (17) exists; the Hilbert transform of a trace | `IsSineTypeSeq.exists_tendsto_regHilbert`, `IsSineTypeSeq.tendsto_hilbertSum` | `Traces.lean` |
 | p. 310: a function of `B¹_π` is determined by its values on the zeros of a sine-type function and at one more point | `IsSineTypeSeq.eq_of_eqOn` | `Traces.lean` |
+| Corollaries 4, 5 ("without loss of generality") | steps of the proof of Theorem 1: `upperDensity_shiftSecond`; `exists_union_lowerDensity_pos` with Claim 10 | `Interpolation.lean`, `Sequences.lean` |
 | Lemmas 2 and 3 | `MemLip.exists_add`, `MemLip.memBernstein_of_hasSpectralGap` | `Spectral.lean` |
 | Claim 14 and the last remark | `MemLip.lowerStripDensity_zeros_eq_zero`, `exists_not_memBernstein_lt_limsup` | `Zeros.lean` |
 

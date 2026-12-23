@@ -20,7 +20,7 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 
 **N-17 ((26), (30)).** The kernel in `I_n` should be `1/(ζ - z) - 1/ζ`, as in (24); with the printed one the sign is the opposite. With the corrected kernel, the term with `χ_n(x)` in (30) has a minus sign and the factor `S'(x)`. The residue at `0` is missing: for `α_n < 0` there is one more term `S'(x)/S(0)`.
 
-**N-18 ((31)–(34)).** The factor `S'(x)` is missing, and by N-17 there is an additional constant `a_{k₀+1}/S(0)`, `λ_{k₀} < 0 < λ_{k₀+1}`. Neither changes the conclusion, because `S'` is bounded on `ℝ`. Harmless misprints: `χ_{N+1}` for `χ_N` in (33); `a_N` for `a_{N+1}` in `B₃`; in `B₂ + a_{-N}χ_{-N} = I_{-N}` the factors `1/S(x)` and `-a_{-N}/S'(x)` are missing.
+**N-18 ((31)–(34)).** The factor `S'(x)` is missing, and by N-17 there is an additional constant `a_{k₀+1}/S(0)`, `λ_{k₀} < 0 < λ_{k₀+1}` (if the points `α_n` are such that `0 ∉ (λ_n, α_n)`). The formulas for `B₃` and `B₂` divide by `S'(x)`, which can be `0`; one should use the expression without this factor. Neither changes the conclusion, because `S'` is bounded on `ℝ`. Harmless misprints: `χ_{N+1}` for `χ_N` in (33); `a_N` for `a_{N+1}` in `B₃`; in `B₂ + a_{-N}χ_{-N} = I_{-N}` the factors `1/S(x)` and `-a_{-N}/S'(x)` are missing.
 
 **N-19 ((33), (34)).** If `γ_k < x < γ_{k+1}`, the non-zero term of `∑ a_n(χ_{n-1}(x) - χ_n(x))` is `a_{k+1}`, not `a_k`. The difference `(a_{k+1} - a_k)/S(x)` is bounded on `B`, so Theorem 4 is true with the definition (17).
 
@@ -43,8 +43,6 @@ Yu. Lyubarskii, J. Ortega-Cerdà, *Bandlimited Lipschitz functions*, Appl. Compu
 **N-08 (Claim 6).** Which point of a pair is moved is not important; we move the right one.
 
 **N-12 (Claim 10).** The formula with the infimum extends real data. For complex data with the same constant we use the affine interpolation in the gaps of `Λ`.
-
-**N-26 (Lemmas 2 and 3).** The spectrum of `f` may contain the endpoints `±π`, so the smooth functions `φ`, `φ + ψ` must have the given values in a neighbourhood of `[-π, π]` (without the gap), not only on the interval.
 
 ## C. Simplifications
 
