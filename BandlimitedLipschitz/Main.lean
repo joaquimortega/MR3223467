@@ -28,14 +28,19 @@ separated sequences and `D⁺(Λ) < 1`. -/
 theorem theorem1 (Λ : Set ℝ) :
     IsInterpolating Real.pi Λ ↔ (∃ Λ₁ Λ₂ : Set ℝ, IsSeparated Λ₁ ∧ IsSeparated Λ₂ ∧
       Disjoint Λ₁ Λ₂ ∧ Λ = Λ₁ ∪ Λ₂) ∧ upperDensity Λ < 1 := by
-  sorry
+  have h1 : ENNReal.ofReal (Real.pi / Real.pi) = 1 := by simp [Real.pi_ne_zero]
+  rw [exists_separated_union_iff]
+  refine ⟨fun h ↦ ⟨h.exists_encard_le_two Real.pi_pos, ?_⟩, fun h ↦ ?_⟩
+  · simpa only [h1] using h.upperDensity_lt Real.pi_pos
+  · exact isInterpolating_of_upperDensity_lt Real.pi_pos h.1 (by simpa only [h1] using h.2)
 
 /-- **Theorem 2** (also Theorem 3). `Λ ⊆ ℝ` is sampling for `B¹_π` if and only if there are disjoint
 separated sequences `Λ₁, Λ₂ ⊆ Λ` with `D⁻(Λ₁ ∪ Λ₂) > 1`. -/
 theorem theorem2 (Λ : Set ℝ) :
     IsSampling Real.pi Λ ↔ ∃ Λ₁ Λ₂ : Set ℝ, Λ₁ ⊆ Λ ∧ Λ₂ ⊆ Λ ∧ IsSeparated Λ₁ ∧ IsSeparated Λ₂ ∧
       Disjoint Λ₁ Λ₂ ∧ 1 < lowerDensity (Λ₁ ∪ Λ₂) := by
-  sorry
+  have h1 : ENNReal.ofReal (Real.pi / Real.pi) = 1 := by simp [Real.pi_ne_zero]
+  simpa only [h1] using isSampling_iff (Λ := Λ) Real.pi_pos
 
 /-- **Theorem 4.** Let `S` be a sine-type function with zeros `l n ∈ ℝ \ {0}`, in increasing order,
 and let `B` be separated with `dist(B, Λ) > 0` and `D⁻(B) > 1`. A sequence `a ∈ ℓ^∞_1(Λ)` is the
