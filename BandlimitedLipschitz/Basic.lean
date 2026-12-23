@@ -78,7 +78,8 @@ theorem InterpWith.isInterpolating (h : InterpWith τ Λ K) : IsInterpolating τ
 
 /-! ### Algebra of the spaces -/
 
-protected theorem MemBernstein.deriv (hτ : 0 ≤ τ) (hf : MemBernstein τ f) : MemBernstein τ (deriv f) := by
+protected theorem MemBernstein.deriv (hτ : 0 ≤ τ) (hf : MemBernstein τ f) :
+    MemBernstein τ (deriv f) := by
   sorry
 
 /-- p. 308: `B_τ ⊆ B¹_τ`. -/
