@@ -157,6 +157,62 @@ theorem exists_strictMono_range_eq (hfin : ∀ x y : ℝ, (Λ ∩ Icc x y).Finit
   refine ⟨fun n ↦ (e.symm n : ℝ), fun m n hmn ↦ e.symm.strictMono hmn, ?_⟩
   exact (e.symm.surjective.range_comp Subtype.val).trans Subtype.range_coe
 
+/-- One of the two points at distance `d` from `c` is at distance at least `d` from `s`. -/
+theorem exists_abs_sub_eq_le_abs_sub (s c : ℝ) {d : ℝ} (hd : 0 ≤ d) :
+    ∃ c' : ℝ, |c' - c| = d ∧ d ≤ |s - c'| := by
+  rcases le_total s c with h | h
+  · refine ⟨c + d, by rw [add_sub_cancel_left, abs_of_nonneg hd], ?_⟩
+    rw [abs_of_nonpos (by linarith)]
+    linarith
+  · refine ⟨c - d, by rw [sub_sub_cancel_left, abs_neg, abs_of_nonneg hd], ?_⟩
+    rw [abs_of_nonneg (by linarith)]
+    linarith
+
+/-- `∑ 1 / (1 + |x - l k|²)` is bounded uniformly in `x` for a separated sequence. -/
+theorem exists_tsum_inv_one_add_sq_le {l : ℤ → ℝ} (hl : StrictMono l)
+    (hs : IsSeparated (range l)) :
+    ∃ K : ℝ, ∀ x : ℝ, Summable (fun k : ℤ ↦ 1 / (1 + |x - l k| ^ 2)) ∧
+      ∑' k : ℤ, 1 / (1 + |x - l k| ^ 2) ≤ K := by
+  obtain ⟨δ, hδ, h⟩ := hs
+  have hg : Summable fun n : ℤ ↦ (3 + 2 / δ ^ 2) * (1 / (1 + (n : ℝ) ^ 2)) := by
+    refine Summable.mul_left _ ?_
+    have h2 : Summable fun n : ℤ ↦ 1 / (n : ℝ) ^ 2 :=
+      Real.summable_one_div_int_pow.2 one_lt_two
+    have h0 : Summable fun n : ℤ ↦ if n = 0 then (1 : ℝ) else 0 := (hasSum_ite_eq 0 1).summable
+    refine Summable.of_nonneg_of_le (fun n ↦ by positivity) (fun n ↦ ?_) (h2.add h0)
+    rcases eq_or_ne n 0 with rfl | hn
+    · simp
+    · rw [ite_eq_right hn, add_zero]
+      have : (0 : ℝ) < (n : ℝ) ^ 2 := by positivity
+      gcongr
+      linarith
+  refine ⟨∑' n : ℤ, (3 + 2 / δ ^ 2) * (1 / (1 + (n : ℝ) ^ 2)), fun x ↦ ?_⟩
+  set e : ℤ → ℤ := fun k ↦ ⌊(x - l k) / δ⌋
+  have hinj : Function.Injective e := by
+    intro i j hij
+    by_contra hne
+    have h1 := h _ (mem_range_self i) _ (mem_range_self j) (hl.injective.ne hne)
+    have h3 := Int.abs_sub_lt_one_of_floor_eq_floor hij
+    rw [← sub_div, abs_div, abs_of_pos hδ, div_lt_one hδ, sub_sub_sub_cancel_left,
+      abs_sub_comm] at h3
+    exact absurd h3 (not_lt.2 h1)
+  have hle : ∀ k, 1 / (1 + |x - l k| ^ 2) ≤ (3 + 2 / δ ^ 2) * (1 / (1 + (e k : ℝ) ^ 2)) := by
+    intro k
+    rw [sq_abs, mul_one_div, div_le_div_iff₀ (by positivity) (by positivity), one_mul]
+    set t : ℝ := x - l k
+    have h1 : (e k : ℝ) ≤ t / δ := Int.floor_le _
+    have h2 : t / δ < e k + 1 := Int.lt_floor_add_one _
+    have h3 : (e k : ℝ) ^ 2 ≤ 2 * (t / δ) ^ 2 + 2 := by
+      nlinarith [sq_nonneg (t / δ + (t / δ - e k))]
+    have h4 : (t / δ) ^ 2 = t ^ 2 / δ ^ 2 := div_pow _ _ _
+    have h5 : (3 + 2 / δ ^ 2) * (1 + t ^ 2) = 3 + 2 * (t ^ 2 / δ ^ 2) + 3 * t ^ 2 + 2 / δ ^ 2 := by
+      ring
+    have h6 : 0 ≤ 2 / δ ^ 2 := by positivity
+    nlinarith [sq_nonneg t]
+  have hsum : Summable fun k : ℤ ↦ 1 / (1 + |x - l k| ^ 2) :=
+    Summable.of_nonneg_of_le (fun k ↦ by positivity) hle (hg.comp_injective hinj)
+  exact ⟨hsum, hsum.tsum_le_tsum_of_inj e hinj (fun n _ ↦ by positivity) hle hg⟩
+
 /-- A line `Re z = c` in the gap `(x, x + η)` which stays away from a set `P` with at most `N`
 points in each interval of length one. -/
 theorem exists_mem_Ioo_forall_le_abs_sub (N : ℕ) (hη : 0 < η) :

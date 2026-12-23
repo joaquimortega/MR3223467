@@ -26,6 +26,7 @@ variable {S : ℂ → ℂ} {l : ℤ → ℝ} {a b : ℤ → ℂ}
 
 /-! ### Lipschitz data and summation by parts -/
 
+/-- Data in `ℓ^∞_1(Λ)` are Lipschitz, between consecutive points and between any two. -/
 private lemma norm_sub_le_of_seqDivDiffNorm (hl : StrictMono l) (ha : seqDivDiffNorm l a ≠ ∞) :
     ∃ M : ℝ, 0 ≤ M ∧ (∀ n, ‖a (n + 1) - a n‖ ≤ M * (l (n + 1) - l n)) ∧
       ∀ p q : ℤ, p ≤ q → ‖a q - a p‖ ≤ M * (l q - l p) := by
@@ -75,6 +76,7 @@ private lemma exists_norm_le_of_lip {M G : ℝ} (hM : 0 ≤ M)
     linarith
   exact ⟨by linarith, by linarith⟩
 
+/-- Summation by parts on an interval of integers. -/
 private lemma sum_Icc_sub_mul (u K : ℤ → ℂ) {p q : ℤ} (hpq : p ≤ q) :
     ∑ n ∈ Finset.Icc p q, (u (n + 1) - u n) * K n =
       u (q + 1) * K q - u p * K p + ∑ n ∈ Finset.Icc (p + 1) q, u n * (K (n - 1) - K n) := by
@@ -92,6 +94,127 @@ private lemma sum_Icc_sub_mul (u K : ℤ → ℂ) {p q : ℤ} (hpq : p ≤ q) :
       Finset.sum_insert (hni _), ih, add_sub_cancel_right]
     ring
 
+/-- The residues between consecutive lines `Re z = l n + s`: the step of the summation by parts
+(30)–(34). -/
+private lemma IsSineTypeSeq.lineKernel_sub_succ (h : IsSineTypeSeq S l) {s : ℝ} (hs : 0 < s)
+    (hgap : ∀ n, 2 * s ≤ l (n + 1) - l n) (h0 : ∀ n, 2 * s ≤ |l n|) {x : ℝ}
+    (hx : ∀ n, 2 * s ≤ |x - l n|) (n : ℤ) :
+    lineKernel S (l (n - 1) + s) x - lineKernel S (l n + s) x =
+      1 / deriv S (l n) * (1 / ((x : ℂ) - l n) + 1 / (l n : ℂ))
+        - (if n = lastBefore l x + 1 then 1 / S x else 0)
+        + if n = lastBefore l 0 + 1 then 1 / S 0 else 0 := by
+  have hxl : ∀ n, x ≠ l n := fun n e ↦ by
+    have := hx n
+    rw [e, sub_self, abs_zero] at this
+    linarith
+  have h00 : ∀ n, 2 * s ≤ |0 - l n| := fun n ↦ by rw [zero_sub, abs_neg]; exact h0 n
+  have hne : ∀ y : ℝ, (∀ n, 2 * s ≤ |y - l n|) → ∀ k, y ≠ l k + s := fun y hy k e ↦ by
+    have := le_abs_add_sub hs.le (hy k)
+    rw [← e, sub_self, abs_zero] at this
+    exact this.not_gt hs
+  have hg1 := hgap (n - 1)
+  rw [sub_add_cancel] at hg1
+  have key := h.lineKernel_sub_lineKernel (n := n) (c := l (n - 1) + s) (c' := l n + s)
+    (by linarith) (by linarith) (by linarith) (by linarith [hgap n]) (x := x) hxl
+    (hne x hx _) (hne x hx _) (hne 0 h00 _).symm (hne 0 h00 _).symm
+  have hiff : ∀ y : ℝ, (∀ k, 2 * s ≤ |y - l k|) →
+      (l (n - 1) + s < y ∧ y < l n + s ↔ n = lastBefore l y + 1) := by
+    intro y hy
+    have h2 : y < l n + s ↔ ¬ l n + s < y :=
+      ⟨fun hh ↦ hh.not_gt, fun hh ↦ lt_of_le_of_ne (not_lt.1 hh) (hne y hy n)⟩
+    rw [h2, add_lt_iff_le_lastBefore hs hgap hy, add_lt_iff_le_lastBefore hs hgap hy]
+    omega
+  simp only [hiff x hx, hiff 0 h00] at key
+  exact key
+
+/-- The integrals `K n` of the summation by parts decay like `(1 + |l n|)⁻²`. -/
+private lemma IsSineTypeSeq.exists_norm_lineKernel_le (h : IsSineTypeSeq S l) {s : ℝ}
+    (hs : 0 < s) (hgap : ∀ n, 2 * s ≤ l (n + 1) - l n) (h0 : ∀ n, 2 * s ≤ |l n|)
+    {x : ℝ} (hx : ∀ n, 2 * s ≤ |x - l n|) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ n, ‖lineKernel S (l n + s) x‖ ≤ C / (1 + |l n|) ^ 2 := by
+  obtain ⟨k, hk, hline⟩ := h.exists_le_norm_near_line hs le_rfl fun n ↦ by linarith [hgap n]
+  obtain ⟨c₀, hc₀, hA⟩ := exists_mul_one_add_abs_le (κ := s) (R := s) hs hs.le
+  obtain ⟨c₁, hc₁, hB⟩ := exists_mul_one_add_abs_le (κ := s) (R := |x| + s) hs (by positivity)
+  set C : ℝ := |x| / (Real.pi ^ 2 * k) / (c₀ * c₁) with hC
+  refine ⟨C, by positivity, fun n ↦ ?_⟩
+  have hA' : c₀ * (1 + |l n|) ≤ |l n + s| := by
+    refine hA _ _ (le_abs_add_of_two_mul_le hs.le (h0 n)) ?_
+    have h1 := abs_sub_abs_le_abs_sub (l n) (-s)
+    rwa [sub_neg_eq_add, abs_neg, abs_of_pos hs] at h1
+  have hxs := le_abs_add_sub hs.le (hx n)
+  have hB' : c₁ * (1 + |l n|) ≤ |l n + s - (x : ℂ).re| := by
+    rw [Complex.ofReal_re]
+    refine hB _ _ hxs ?_
+    have h1 := abs_sub_abs_le_abs_sub (l n) x
+    rw [abs_sub_comm (l n)] at h1
+    have h2 := abs_sub_le x (l n + s) (l n)
+    rw [add_sub_cancel_left, abs_of_pos hs, abs_sub_comm x (l n + s)] at h2
+    linarith
+  have hlow := hline n (l n + s) (by rw [sub_self, abs_zero]; positivity)
+  refine (norm_lineKernel_le hk (by positivity) (by positivity) hlow hA' hB').trans_eq ?_
+  rw [Complex.norm_real, Real.norm_eq_abs, hC]
+  field_simp
+
+/-- The terms of the discrete Hilbert transform (16) of the constant sequence `1` decay like
+`(1 + |l n|)⁻²`. -/
+private lemma IsSineTypeSeq.exists_norm_term_le (h : IsSineTypeSeq S l) {s : ℝ} (hs : 0 < s)
+    (h0 : ∀ n, 2 * s ≤ |l n|) {x : ℝ} (hx : ∀ n, 2 * s ≤ |x - l n|) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ n,
+      ‖1 / deriv S (l n) * (1 / ((x : ℂ) - l n) + 1 / (l n : ℂ))‖ ≤ C / (1 + |l n|) ^ 2 := by
+  obtain ⟨c, hc, hc'⟩ := h.exists_le_norm_deriv
+  obtain ⟨c₀, hc₀, hA⟩ := exists_mul_one_add_abs_le (κ := s) (R := s) hs hs.le
+  obtain ⟨c₁, hc₁, hB⟩ := exists_mul_one_add_abs_le (κ := s) (R := |x| + s) hs (by positivity)
+  refine ⟨|x| / (c * c₀ * c₁), by positivity, fun n ↦ ?_⟩
+  have hln : (l n : ℂ) ≠ 0 := by exact_mod_cast h.ne_zero n
+  have hxn : (x : ℂ) - l n ≠ 0 := by
+    refine sub_ne_zero.2 fun e ↦ ?_
+    have := hx n
+    rw [Complex.ofReal_injective e, sub_self, abs_zero] at this
+    linarith
+  have e : 1 / ((x : ℂ) - l n) + 1 / (l n : ℂ) = x / (((x : ℂ) - l n) * l n) := by
+    rw [div_add_div _ _ hxn hln, one_mul, mul_one, add_sub_cancel]
+  have h1 : c₁ * (1 + |l n|) ≤ |x - l n| := by
+    refine hB _ _ (by linarith [hx n]) ?_
+    rw [abs_sub_comm x]
+    linarith [abs_sub_abs_le_abs_sub (l n) x]
+  have h2 : c₀ * (1 + |l n|) ≤ |l n| := hA _ _ (by linarith [h0 n]) (by linarith)
+  rw [e, norm_mul, norm_div, norm_div, norm_one, norm_mul, ← Complex.ofReal_sub,
+    Complex.norm_real, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs,
+    Real.norm_eq_abs, Real.norm_eq_abs]
+  refine (mul_le_mul (one_div_le_one_div_of_le hc (hc' n))
+    (div_le_div_of_nonneg_left (abs_nonneg _) (by positivity)
+      (mul_le_mul h1 h2 (by positivity) (abs_nonneg _))) (by positivity)
+    (by positivity)).trans_eq ?_
+  field_simp
+
+/-- Summation by parts (31)–(34) over `[-N, N]`, when the differences `K (n - 1) - K n` are the
+terms `t n` up to one jump at `m + 1` and one at `m' + 1`. -/
+private lemma sum_Icc_sub_mul_of_jumps (u K t : ℤ → ℂ) {m m' : ℤ} {v w : ℂ}
+    (hK : ∀ n, K (n - 1) - K n =
+      t n - (if n = m + 1 then v else 0) + if n = m' + 1 then w else 0)
+    {N : ℕ} (h1 : m.natAbs + 1 ≤ N) (h2 : m'.natAbs + 1 ≤ N) :
+    ∑ n ∈ Finset.Icc (-N : ℤ) N, u n * t n =
+      (∑ n ∈ Finset.Icc (-N : ℤ) N, (u (n + 1) - u n) * K n) + u (m + 1) * v
+        - u (m' + 1) * w - u (N + 1) * K N + u (-N) * K (-N) + u (-N) * t (-N) := by
+  have hsplit : ∑ n ∈ Finset.Icc (-N : ℤ) N, u n * t n =
+      u (-N) * t (-N) + ∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, u n * t n := by
+    rw [← Finset.insert_Icc_add_one_left_eq_Icc (show (-N : ℤ) ≤ N by omega),
+      Finset.sum_insert (by simp)]
+  have hind : ∀ (j : ℤ) (z : ℂ), j.natAbs + 1 ≤ N →
+      ∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, u n * (if n = j + 1 then z else 0) = u (j + 1) * z := by
+    intro j z hj
+    simp only [mul_ite, mul_zero]
+    rw [Finset.sum_ite_eq' _ (j + 1), ite_eq_left (Finset.mem_Icc.2 (by omega))]
+  have habel := sum_Icc_sub_mul u K (show (-N : ℤ) ≤ N by omega)
+  have hinner : ∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, u n * (K (n - 1) - K n) =
+      (∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, u n * t n) - u (m + 1) * v + u (m' + 1) * w := by
+    rw [← hind m v h1, ← hind m' w h2, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun n _ ↦ ?_
+    rw [hK]
+    ring
+  rw [habel, hinner, hsplit]
+  ring
+
 /-- The summation by parts (31)–(34), for lines `l n + s` that separate the zeros from `x` and from
 `0` in the same way as the zeros do. -/
 private lemma IsSineTypeSeq.tendsto_of_hasSum_lineKernel (h : IsSineTypeSeq S l) {s : ℝ}
@@ -104,97 +227,13 @@ private lemma IsSineTypeSeq.tendsto_of_hasSum_lineKernel (h : IsSineTypeSeq S l)
           - a (lastBefore l 0 + 1) / S 0)) := by
   have hδ : 0 < 2 * s := by positivity
   obtain ⟨M, hM, hstep, htel⟩ := norm_sub_le_of_seqDivDiffNorm h.strictMono ha
-  obtain ⟨δ, G, hδ', hg⟩ := h.isSineType.exists_gap_le h.strictMono h.eq_zero_iff
-  have hxl : ∀ n, x ≠ l n := fun n e ↦ by
-    have := hx n
-    rw [e, sub_self, abs_zero] at this
-    linarith
-  -- the lines
-  have hxs : ∀ n, |x - l n| - s ≤ |l n + s - x| := by
-    intro n
-    have h1 := abs_sub_le x (l n + s) (l n)
-    rw [add_sub_cancel_left, abs_of_pos hs, abs_sub_comm x (l n + s)] at h1
-    linarith
-  have h0s : ∀ n, s ≤ |l n + s| := by
-    intro n
-    have h1 := abs_sub_abs_le_abs_sub (l n) (-s)
-    rw [sub_neg_eq_add, abs_neg, abs_of_pos hs] at h1
-    linarith [h0 n]
-  have hline_pos : ∀ y : ℝ, (∀ n, 2 * s ≤ |y - l n|) → ∀ n, l n < y ↔ l n + s < y := by
-    intro y hy n
-    refine ⟨fun hh ↦ ?_, fun hh ↦ by linarith⟩
-    have := hy n
-    rw [abs_of_pos (sub_pos.2 hh)] at this
-    linarith
-  have hlast : ∀ y : ℝ, (∀ n, 2 * s ≤ |y - l n|) → ∀ n, l n + s < y ↔ n ≤ lastBefore l y := by
-    intro y hy n
-    rw [← hline_pos y hy]
-    obtain ⟨h1, h2⟩ := lastBefore_spec hδ hgap y
-    refine ⟨fun hh ↦ ?_, fun hh ↦ (h.strictMono.monotone hh).trans_lt h1⟩
-    have := h.strictMono.lt_iff_lt.1 (hh.trans_le h2)
-    omega
-  have h00 : ∀ n, 2 * s ≤ |0 - l n| := fun n ↦ by rw [zero_sub, abs_neg]; exact h0 n
-  have hx0ne : ∀ n, x ≠ l n + s := fun n e ↦ by
-    have h1 := hxs n
-    rw [← e, sub_self, abs_zero] at h1
-    linarith [hx n]
-  have hln0 : ∀ n, l n + s ≠ 0 := fun n e ↦ by
-    have := h0s n
-    rw [e, abs_zero] at this
-    linarith
-  -- the residues
-  set term : ℤ → ℂ := fun n ↦ 1 / deriv S (l n) * (1 / ((x : ℂ) - l n) + 1 / (l n : ℂ))
-    with hterm
+  obtain ⟨_, G, _, hg⟩ := h.isSineType.exists_gap_le h.strictMono h.eq_zero_iff
+  set t : ℤ → ℂ := fun n ↦ 1 / deriv S (l n) * (1 / ((x : ℂ) - l n) + 1 / (l n : ℂ)) with ht
   set K : ℤ → ℂ := fun n ↦ lineKernel S (l n + s) x
-  set m := lastBefore l x with hm
-  set m₀ := lastBefore l 0 with hm₀
-  have hdiffK : ∀ n, K (n - 1) - K n =
-      term n - (if n = m + 1 then 1 / S x else 0) + if n = m₀ + 1 then 1 / S 0 else 0 := by
-    intro n
-    have hg1 := hgap (n - 1)
-    rw [sub_add_cancel] at hg1
-    have := h.lineKernel_sub_lineKernel (n := n) (c := l (n - 1) + s) (c' := l n + s)
-      (by linarith) (by linarith) (by linarith) (by linarith [hgap n]) (x := x) hxl
-      (hx0ne _) (hx0ne _) (hln0 _) (hln0 _)
-    have hiff : ∀ y : ℝ, (∀ k, 2 * s ≤ |y - l k|) → (∀ k, y ≠ l k + s) →
-        (l (n - 1) + s < y ∧ y < l n + s ↔ n = lastBefore l y + 1) := by
-      intro y hy hne
-      have h2 : y < l n + s ↔ ¬ l n + s < y :=
-        ⟨fun hh ↦ hh.not_gt, fun hh ↦ lt_of_le_of_ne (not_lt.1 hh) (hne n)⟩
-      rw [h2, hlast y hy, hlast y hy]
-      omega
-    have h0ne : ∀ k, (0 : ℝ) ≠ l k + s := fun k ↦ (hln0 k).symm
-    simp only [hiff x hx hx0ne, hiff 0 h00 h0ne, ← hm, ← hm₀] at this
-    exact this
-  -- the bounds
-  obtain ⟨c, hc, hc'⟩ := h.exists_le_norm_deriv
-  obtain ⟨k, hk, hlow⟩ := h.exists_le_norm_line hs
-  have hline : ∀ (n : ℤ) (t : ℝ),
-      k * Real.exp (Real.pi * |t|) ≤ ‖S ((l n + s : ℝ) + t * Complex.I)‖ := by
-    intro n t
-    refine (le_of_eq (by simp)).trans (hlow ((l n + s : ℝ) + t * Complex.I) fun j ↦ ?_)
-    have h3 : (((l n + s : ℝ) : ℂ) + t * Complex.I).re = l n + s := by simp
-    rw [h3]
-    exact le_abs_line_sub h.strictMono (fun n ↦ by linarith [hgap n]) n j
-  obtain ⟨c₀, hc₀, hA⟩ := exists_mul_one_add_abs_le (κ := s) (R := s) hs hs.le
-  obtain ⟨c₁, hc₁, hB⟩ := exists_mul_one_add_abs_le (κ := s) (R := |x| + s) hs (by positivity)
-  set CK : ℝ := |x| / (Real.pi ^ 2 * k) / (c₀ * c₁) with hCK
-  have : 0 ≤ CK := by positivity
-  have hK : ∀ n, ‖K n‖ ≤ CK / (1 + |l n|) ^ 2 := by
-    intro n
-    have hA' : c₀ * (1 + |l n|) ≤ |l n + s| := by
-      refine hA _ _ (h0s n) ?_
-      have h1 := abs_sub_abs_le_abs_sub (l n) (-s)
-      rwa [sub_neg_eq_add, abs_neg, abs_of_pos hs] at h1
-    have hB' : c₁ * (1 + |l n|) ≤ |l n + s - (x : ℂ).re| := by
-      rw [Complex.ofReal_re]
-      refine hB _ _ (by linarith [hxs n, hx n]) ?_
-      have h1 := abs_sub_abs_le_abs_sub (l n) x
-      rw [abs_sub_comm (l n)] at h1
-      linarith [hxs n]
-    refine (norm_lineKernel_le hk (by positivity) (by positivity) (hline n) hA' hB').trans_eq ?_
-    rw [Complex.norm_real, Real.norm_eq_abs, hCK]
-    field_simp
+  set m := lastBefore l x
+  set m₀ := lastBefore l 0
+  obtain ⟨CK, -, hK⟩ := h.exists_norm_lineKernel_le hs hgap h0 hx
+  obtain ⟨Ct, -, htb⟩ := h.exists_norm_term_le hs h0 hx
   have hbK : ∀ n, ‖(a (n + 1) - a n) * K n‖ ≤ M * G * CK * (1 / (1 + |l n|) ^ 2) := by
     intro n
     rw [norm_mul]
@@ -207,87 +246,39 @@ private lemma IsSineTypeSeq.tendsto_of_hasSum_lineKernel (h : IsSineTypeSeq S l)
   have hsumn : Summable fun n ↦ ‖(a (n + 1) - a n) * K n‖ :=
     Summable.of_nonneg_of_le (fun n ↦ norm_nonneg _) hbK (hsq.mul_left _)
   refine ⟨hsumn, ?_⟩
-  have hsum : Summable fun n ↦ (a (n + 1) - a n) * K n := hsumn.of_norm
   -- the boundary terms
   obtain ⟨A₀, hA₀0, haB⟩ := exists_norm_le_of_lip hM hstep htel fun n ↦ (hg n).2
-  have hlim : ∀ f : ℕ → ℤ, Tendsto (fun N ↦ |l (f N)|) atTop atTop →
-      ∀ (C : ℝ) (u : ℕ → ℂ), (∀ N, ‖u N‖ ≤ C / (1 + |l (f N)|)) → Tendsto u atTop (𝓝 0) := by
-    intro f hf C u hu
-    exact squeeze_zero_norm hu
-      (tendsto_const_nhds.div_atTop (tendsto_atTop_add_const_left _ _ hf))
-  have htop : Tendsto (fun N : ℕ ↦ |l N|) atTop atTop :=
-    tendsto_abs_atTop_atTop.comp
-      ((tendsto_atTop_of_gap hδ hgap).comp tendsto_natCast_atTop_atTop)
-  have hbot : Tendsto (fun N : ℕ ↦ |l (-N)|) atTop atTop :=
-    tendsto_abs_atBot_atTop.comp ((tendsto_atBot_of_gap hδ hgap).comp
-      (tendsto_neg_atTop_atBot.comp tendsto_natCast_atTop_atTop))
-  have hbdK : ∀ (n : ℤ) (v : ℂ), ‖v‖ ≤ A₀ * (1 + |l n|) →
-      ‖v * K n‖ ≤ A₀ * CK / (1 + |l n|) := by
-    intro n v hv
+  have hbd : ∀ (v w : ℤ → ℂ) (C : ℝ), (∀ n, ‖v n‖ ≤ A₀ * (1 + |l n|)) →
+      (∀ n, ‖w n‖ ≤ C / (1 + |l n|) ^ 2) → Tendsto (fun n ↦ v n * w n) cofinite (𝓝 0) := by
+    intro v w C hv hw
+    refine tendsto_zero_of_norm_le_div hδ hgap (C := A₀ * C) fun n ↦ ?_
     rw [norm_mul]
-    refine (mul_le_mul hv (hK n) (norm_nonneg _) (by positivity)).trans_eq ?_
+    refine (mul_le_mul (hv n) (hw n) (norm_nonneg _) (by positivity)).trans_eq ?_
     field_simp
+  have hnat : Tendsto (fun N : ℕ ↦ (N : ℤ)) atTop cofinite :=
+    Nat.cofinite_eq_atTop ▸ Nat.cast_injective.tendsto_cofinite
+  have hneg : Tendsto (fun N : ℕ ↦ -(N : ℤ)) atTop cofinite :=
+    Nat.cofinite_eq_atTop ▸ (neg_injective.comp Nat.cast_injective).tendsto_cofinite
   have hT1 : Tendsto (fun N : ℕ ↦ a (N + 1) * K N) atTop (𝓝 0) :=
-    hlim (fun N ↦ (N : ℤ)) htop _ _ fun N ↦ hbdK _ _ (haB _).2
+    (hbd (fun n ↦ a (n + 1)) K CK (fun n ↦ (haB n).2) hK).comp hnat
   have hT2 : Tendsto (fun N : ℕ ↦ a (-N) * K (-N)) atTop (𝓝 0) :=
-    hlim (fun N ↦ -(N : ℤ)) hbot _ _ fun N ↦ hbdK _ _ (haB _).1
-  have hT3 : Tendsto (fun N : ℕ ↦ a (-N) * term (-N)) atTop (𝓝 0) := by
-    refine hlim (fun N ↦ -(N : ℤ)) hbot (A₀ * (|x| / (c * c₀ * c₁))) _ fun N ↦ ?_
-    set n : ℤ := -(N : ℤ)
-    have hln : (l n : ℂ) ≠ 0 := by exact_mod_cast h.ne_zero n
-    have hxn : (x : ℂ) - l n ≠ 0 := sub_ne_zero.2 (by exact_mod_cast hxl n)
-    have e : 1 / ((x : ℂ) - l n) + 1 / (l n : ℂ) = x / (((x : ℂ) - l n) * l n) := by
-      rw [div_add_div _ _ hxn hln, one_mul, mul_one, add_sub_cancel]
-    have h1 : c₁ * (1 + |l n|) ≤ |x - l n| := by
-      refine hB _ _ (by linarith [hx n]) ?_
-      rw [abs_sub_comm x]
-      linarith [abs_sub_abs_le_abs_sub (l n) x]
-    have h2 : c₀ * (1 + |l n|) ≤ |l n| := hA _ _ (by linarith [h0 n]) (by linarith)
-    have h3 : ‖term n‖ ≤ |x| / (c * c₀ * c₁) / (1 + |l n|) ^ 2 := by
-      simp only [hterm]
-      rw [e, norm_mul, norm_div, norm_div, norm_one, norm_mul, ← Complex.ofReal_sub,
-        Complex.norm_real, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs,
-        Real.norm_eq_abs, Real.norm_eq_abs]
-      refine (mul_le_mul (one_div_le_one_div_of_le hc (hc' n))
-        (div_le_div_of_nonneg_left (abs_nonneg _) (by positivity)
-          (mul_le_mul h1 h2 (by positivity) (abs_nonneg _))) (by positivity)
-        (by positivity)).trans_eq ?_
-      field_simp
-    rw [norm_mul]
-    refine (mul_le_mul (haB n).1 h3 (norm_nonneg _) (by positivity)).trans_eq ?_
-    field_simp
+    (hbd a K CK (fun n ↦ (haB n).1) hK).comp hneg
+  have hT3 : Tendsto (fun N : ℕ ↦ a (-N) * t (-N)) atTop (𝓝 0) :=
+    (hbd a t Ct (fun n ↦ (haB n).1) htb).comp hneg
   -- assembly
   have hpartial : Tendsto (fun N : ℕ ↦ ∑ n ∈ Finset.Icc (-N : ℤ) N, (a (n + 1) - a n) * K n)
       atTop (𝓝 (∑' n, (a (n + 1) - a n) * K n)) :=
-    hsum.hasSum.comp Finset.tendsto_Icc_neg
+    hsumn.of_norm.hasSum.comp Finset.tendsto_Icc_neg
   have key : ∀ᶠ N : ℕ in atTop, hilbertSum S l a x N - a m / S x =
       (∑ n ∈ Finset.Icc (-N : ℤ) N, (a (n + 1) - a n) * K n) + (a (m + 1) - a m) / S x
-        - a (m₀ + 1) / S 0 - a (N + 1) * K N + a (-N) * K (-N) + a (-N) * term (-N) := by
+        - a (m₀ + 1) / S 0 - a (N + 1) * K N + a (-N) * K (-N) + a (-N) * t (-N) := by
     filter_upwards [eventually_ge_atTop (m.natAbs + 1), eventually_ge_atTop (m₀.natAbs + 1)]
       with N h1 h2
-    have hH : hilbertSum S l a x N = ∑ n ∈ Finset.Icc (-N : ℤ) N, a n * term n := by
+    have hH : hilbertSum S l a x N = ∑ n ∈ Finset.Icc (-N : ℤ) N, a n * t n := by
       refine Finset.sum_congr rfl fun n _ ↦ ?_
-      simp only [hterm]
+      simp only [ht]
       ring
-    have hsplit : ∑ n ∈ Finset.Icc (-N : ℤ) N, a n * term n =
-        a (-N) * term (-N) + ∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, a n * term n := by
-      rw [← Finset.insert_Icc_add_one_left_eq_Icc (show (-N : ℤ) ≤ N by omega),
-        Finset.sum_insert (by simp)]
-    have hind : ∀ (j : ℤ) (w : ℂ), j.natAbs + 1 ≤ N →
-        ∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, a n * (if n = j + 1 then w else 0) = a (j + 1) * w := by
-      intro j w hj
-      simp only [mul_ite, mul_zero]
-      rw [Finset.sum_ite_eq' _ (j + 1), ite_eq_left (Finset.mem_Icc.2 (by omega))]
-    have habel := sum_Icc_sub_mul a K (show (-N : ℤ) ≤ N by omega)
-    have hinner : ∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, a n * (K (n - 1) - K n) =
-        (∑ n ∈ Finset.Icc (-N + 1 : ℤ) N, a n * term n) - a (m + 1) * (1 / S x)
-          + a (m₀ + 1) * (1 / S 0) := by
-      rw [← hind m (1 / S x) h1, ← hind m₀ (1 / S 0) h2, ← Finset.sum_sub_distrib,
-        ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun n _ ↦ ?_
-      rw [hdiffK]
-      ring
-    rw [habel, hinner, hH, hsplit]
+    rw [hH, sum_Icc_sub_mul_of_jumps a K t (h.lineKernel_sub_succ hs hgap h0 hx) h1 h2]
     ring
   refine Tendsto.congr' (EventuallyEq.symm key) ?_
   have := ((((hpartial.add_const ((a (m + 1) - a m) / S x)).sub_const (a (m₀ + 1) / S 0)).sub
@@ -306,6 +297,144 @@ theorem IsSineTypeSeq.exists_tendsto_regHilbert (h : IsSineTypeSeq S l)
   rw [regHilbert, h1.limUnder_eq]
   exact h1
 
+/-- `|S|` is bounded below at the real points which stay away from the zeros. -/
+private lemma IsSineTypeSeq.exists_le_norm_ofReal (h : IsSineTypeSeq S l) {d : ℝ} (hd : 0 < d) :
+    ∃ k : ℝ, 0 < k ∧ ∀ β : ℝ, (∀ n, d ≤ |β - l n|) → k ≤ ‖S β‖ := by
+  obtain ⟨k, hk, hb⟩ := h.isSineType.exists_le_norm hd
+  refine ⟨k, hk, fun β hβ ↦ le_trans ?_ (hb β fun w hw ↦ ?_)⟩
+  · exact le_mul_of_one_le_right hk.le (Real.one_le_exp (by positivity))
+  · obtain ⟨n, rfl⟩ := (h.eq_zero_iff _).1 hw
+    rw [← Complex.ofReal_sub, Complex.norm_real]
+    exact hβ n
+
+/-- A sine-type function has a bounded derivative on the real line. -/
+private lemma IsSineType.exists_norm_deriv_ofReal_le (hS : IsSineType S) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ x : ℝ, ‖deriv S x‖ ≤ C := by
+  obtain ⟨CS, hCS⟩ := hS.exists_norm_le
+  have hCS0 : 0 ≤ CS := by
+    have := (norm_nonneg _).trans (hCS 0)
+    simpa using this
+  refine ⟨CS * Real.exp Real.pi, by positivity, fun x ↦ ?_⟩
+  refine (Complex.norm_deriv_le_of_forall_mem_sphere_norm_le (c := (x : ℂ)) (R := 1)
+    (C := CS * Real.exp Real.pi) one_pos hS.differentiable.diffContOnCl
+    fun w hw ↦ (hCS w).trans ?_).trans_eq (div_one _)
+  rw [mem_sphere_iff_norm] at hw
+  have h1 := Complex.abs_im_le_norm (w - x)
+  rw [hw, Complex.sub_im, Complex.ofReal_im, sub_zero] at h1
+  gcongr
+  exact mul_le_of_le_one_right Real.pi_pos.le h1
+
+/-- The second series in the formula for `f'(β)` of Claim 13, with the integrals of
+`1 / ((ζ - β)² S ζ)` over the lines, is bounded uniformly in `β`. -/
+private lemma IsSineTypeSeq.exists_norm_tsum_integral_le (h : IsSineTypeSeq S l) {s : ℝ}
+    (hs : 0 < s) (hgap : ∀ n, 2 * s ≤ l (n + 1) - l n) {b : ℤ → ℂ} {M : ℝ}
+    (hb : ∀ n, ‖b n‖ ≤ M) :
+    ∃ C : ℝ, ∀ β : ℝ, (∀ n, 2 * s ≤ |β - l n|) →
+      Summable (fun n ↦ b n * (S β / (2 * Real.pi) * ∫ t : ℝ,
+        1 / (((l n + s : ℝ) + t * Complex.I - β) ^ 2 * S ((l n + s : ℝ) + t * Complex.I)))) ∧
+      ‖∑' n, b n * (S β / (2 * Real.pi) * ∫ t : ℝ,
+        1 / (((l n + s : ℝ) + t * Complex.I - β) ^ 2 * S ((l n + s : ℝ) + t * Complex.I)))‖ ≤
+        C := by
+  have hM : 0 ≤ M := (norm_nonneg _).trans (hb 0)
+  obtain ⟨CS, hCS⟩ := h.isSineType.exists_norm_le
+  have hCS' : ∀ x : ℝ, ‖S x‖ ≤ CS := fun x ↦ by simpa using hCS x
+  have hCS0 : 0 ≤ CS := (norm_nonneg _).trans (hCS' 0)
+  obtain ⟨k, hk, hline⟩ := h.exists_le_norm_near_line hs le_rfl fun n ↦ by linarith [hgap n]
+  obtain ⟨K₂, hK₂⟩ := exists_tsum_inv_sq_le (l := l) (show 0 < 2 * s by positivity) hgap
+  obtain ⟨c₁, hc₁, hB⟩ := exists_mul_one_add_abs_le (κ := s) (R := s) hs hs.le
+  set CJ : ℝ := CS * M / (Real.pi ^ 2 * k * c₁ ^ 2) with hCJ
+  have hCJ0 : 0 ≤ CJ := by positivity
+  refine ⟨CJ * K₂, fun β hβ ↦ ?_⟩
+  set J : ℤ → ℂ := fun n ↦ S β / (2 * Real.pi) *
+    ∫ t : ℝ, 1 / (((l n + s : ℝ) + t * Complex.I - β) ^ 2 * S ((l n + s : ℝ) + t * Complex.I))
+    with hJ
+  have hJb : ∀ n, ‖b n * J n‖ ≤ CJ * (1 / (1 + |β - l n|) ^ 2) := by
+    intro n
+    have hB' : c₁ * (1 + |β - l n|) ≤ |l n + s - β| := by
+      refine hB _ _ (le_abs_add_sub hs.le (hβ n)) ?_
+      have h1 := abs_sub_le β (l n + s) (l n)
+      rw [add_sub_cancel_left, abs_of_pos hs, abs_sub_comm β (l n + s)] at h1
+      linarith
+    have hpos : 0 < c₁ * (1 + |β - l n|) := by positivity
+    have hint : ‖∫ t : ℝ, 1 / (((l n + s : ℝ) + t * Complex.I - β) ^ 2 *
+        S ((l n + s : ℝ) + t * Complex.I))‖ ≤
+        1 / (c₁ * (1 + |β - l n|)) ^ 2 / k * (2 / Real.pi) := by
+      simp only [← div_div]
+      refine norm_integral_div_line_le hk (by positivity)
+        (hline n (l n + s) (by rw [sub_self, abs_zero]; positivity)) fun t ↦ ?_
+      rw [norm_div, norm_one, norm_pow]
+      refine one_div_le_one_div_of_le (by positivity) (pow_le_pow_left₀ hpos.le ?_ 2)
+      have := norm_line_sub_ge (l n + s) t β
+      rw [Complex.ofReal_re] at this
+      exact hB'.trans this
+    have h2pi : ‖(2 * Real.pi : ℂ)‖ = 2 * Real.pi := by
+      simp [abs_of_pos Real.pi_pos]
+    rw [norm_mul]
+    simp only [hJ]
+    rw [norm_mul, norm_div, h2pi]
+    refine (mul_le_mul (hb n) (mul_le_mul (div_le_div_of_nonneg_right (hCS' β)
+      (by positivity)) hint (norm_nonneg _) (by positivity)) (by positivity) hM).trans_eq ?_
+    rw [hCJ]
+    field_simp
+  refine ⟨.of_norm_bounded ((hK₂ β).1.mul_left CJ) hJb, ?_⟩
+  refine (tsum_of_norm_bounded ((hK₂ β).1.mul_left CJ).hasSum hJb).trans ?_
+  rw [tsum_mul_left]
+  exact mul_le_mul_of_nonneg_left (hK₂ β).2 hCJ0
+
+/-- In Claim 13, `f' = ∑ (a (n + 1) - a n) Ψ_n'` is bounded on `B` if the regularized Hilbert
+transform of `a` is. -/
+private lemma IsSineTypeSeq.exists_norm_le_of_hasSum_deriv (h : IsSineTypeSeq S l) {s C : ℝ}
+    (hs : 0 < s) (hgap : ∀ n, 2 * s ≤ l (n + 1) - l n) (h0 : ∀ n, 2 * s ≤ |l n|)
+    {Ψ : ℤ → ℂ → ℂ} (hΨ : IsBlockFamily S l s Ψ C) (ha : seqDivDiffNorm l a ≠ ∞)
+    {F : ℂ → ℂ} (hF : ∀ z, HasSum (fun n ↦ (a (n + 1) - a n) * deriv (Ψ n) z) (F z))
+    {B : Set ℝ} {d : ℝ} (hd : 0 < d) (hsd : 2 * s ≤ d) (hBd : ∀ β ∈ B, ∀ n : ℤ, d ≤ |β - l n|)
+    {M : ℝ} (hM : ∀ β ∈ B, ‖regHilbert S l a β‖ ≤ M) :
+    ∃ M' : ℝ, ∀ β ∈ B, ‖F β‖ ≤ M' := by
+  obtain ⟨MA, hMA, hstep, -⟩ := norm_sub_le_of_seqDivDiffNorm h.strictMono ha
+  obtain ⟨_, G, _, hg⟩ := h.isSineType.exists_gap_le h.strictMono h.eq_zero_iff
+  have hbn : ∀ n, ‖a (n + 1) - a n‖ ≤ MA * G := fun n ↦
+    (hstep n).trans (mul_le_mul_of_nonneg_left (hg n).2 hMA)
+  have hG0 : 0 ≤ MA * G := (norm_nonneg _).trans (hbn 0)
+  obtain ⟨CS', hCS'0, hdS⟩ := h.isSineType.exists_norm_deriv_ofReal_le
+  obtain ⟨k, hk, hSβ⟩ := h.exists_le_norm_ofReal hd
+  obtain ⟨CJ, hJ⟩ := h.exists_norm_tsum_integral_le hs hgap hbn
+  refine ⟨CS' * (M + MA * G / k + ‖a (lastBefore l 0 + 1) / S 0‖) + CJ, fun β hβ ↦ ?_⟩
+  have hβd : ∀ n, 2 * s ≤ |β - l n| := fun n ↦ hsd.trans (hBd β hβ n)
+  obtain ⟨hsumn, hlim⟩ := h.tendsto_of_hasSum_lineKernel hs hgap h0 hβd ha
+  obtain ⟨hJs, hJsum⟩ := hJ β hβd
+  set L : ℂ := ∑' n, (a (n + 1) - a n) * lineKernel S (l n + s) β with hL
+  have hLb : ‖L‖ ≤ M + MA * G / k + ‖a (lastBefore l 0 + 1) / S 0‖ := by
+    have hreg : regHilbert S l a β = L
+        + (a (lastBefore l β + 1) - a (lastBefore l β)) / S β
+        - a (lastBefore l 0 + 1) / S 0 := hlim.limUnder_eq
+    have h1 : ‖(a (lastBefore l β + 1) - a (lastBefore l β)) / S β‖ ≤ MA * G / k := by
+      rw [norm_div]
+      exact div_le_div₀ hG0 (hbn _) hk (hSβ β (hBd β hβ))
+    have h2 : L = regHilbert S l a β
+        - (a (lastBefore l β + 1) - a (lastBefore l β)) / S β
+        + a (lastBefore l 0 + 1) / S 0 := by
+      rw [hreg]; ring
+    rw [h2]
+    exact (norm_add_le _ _).trans (add_le_add ((norm_sub_le _ _).trans
+      (add_le_add (hM β hβ) h1)) le_rfl)
+  have heq : F β = deriv S β * L + ∑' n, (a (n + 1) - a n) * (S β / (2 * Real.pi) * ∫ t : ℝ,
+      1 / (((l n + s : ℝ) + t * Complex.I - β) ^ 2 * S ((l n + s : ℝ) + t * Complex.I))) := by
+    rw [← (hF β).tsum_eq, hL, ← tsum_mul_left,
+      ← (hsumn.of_norm.mul_left _).tsum_add hJs]
+    refine tsum_congr fun n ↦ ?_
+    have hne : (β : ℂ).re ≠ l n + s := by
+      rw [Complex.ofReal_re]
+      intro e
+      have h1 := le_abs_add_sub hs.le (hβd n)
+      rw [e, sub_self, abs_zero] at h1
+      exact h1.not_gt hs
+    rw [hΨ.deriv_eq n _ hne]
+    ring
+  rw [heq]
+  refine (norm_add_le _ _).trans (add_le_add ?_ hJsum)
+  rw [norm_mul]
+  exact mul_le_mul (hdS β) hLb (norm_nonneg _) hCS'0
+
 /-- **Claim 13** with the "if" part of Theorem 4: if the regularized Hilbert transform of `a` is
 bounded on `B`, then `a` is the trace of a function of `B¹_π`. -/
 theorem IsSineTypeSeq.exists_memLip_of_bounded (h : IsSineTypeSeq S l) {B : Set ℝ}
@@ -319,167 +448,26 @@ theorem IsSineTypeSeq.exists_memLip_of_bounded (h : IsSineTypeSeq S l) {B : Set 
   obtain ⟨_, G, _, hg⟩ := h.isSineType.exists_gap_le h.strictMono h.eq_zero_iff
   have hbn : ∀ n, ‖a (n + 1) - a n‖ ≤ MA * G := fun n ↦
     (hstep n).trans (mul_le_mul_of_nonneg_left (hg n).2 hMA)
-  have h0s : ∀ n, s ≤ |l n + s| := by
-    intro n
-    have h1 := abs_sub_abs_le_abs_sub (l n) (-s)
-    rw [sub_neg_eq_add, abs_neg, abs_of_pos hs] at h1
-    linarith [h0 n]
   obtain ⟨Ψ, C, hΨ⟩ := h.exists_isBlockFamily (s := s) (κ := s) hs le_rfl
-    (fun n ↦ by linarith [hgap n]) h0s
-  have hsep : IsSeparated (range l) := by
-    refine ⟨2 * s, by positivity, ?_⟩
-    rintro _ ⟨n, rfl⟩ _ ⟨m, rfl⟩ hne
-    have key : ∀ i j : ℤ, i < j → 2 * s ≤ l j - l i := fun i j hij ↦ by
-      have := h.strictMono.monotone (show i + 1 ≤ j by omega)
-      linarith [hgap i]
-    rcases lt_trichotomy n m with hh | rfl | hh
-    · rw [abs_sub_comm]
-      exact (key n m hh).trans (le_abs_self _)
-    · exact absurd rfl hne
-    · exact (key m n hh).trans (le_abs_self _)
+    (fun n ↦ by linarith [hgap n]) fun n ↦ le_abs_add_of_two_mul_le hs.le (h0 n)
   obtain ⟨f, hfd, hft, ⟨C₁, hC₁⟩, hfsub, hunif⟩ :=
-    hΨ.exists_tendstoLocallyUniformly (b := fun n ↦ a (n + 1) - a n) h.strictMono hsep hbn
-  have hfderiv : ∀ z, HasSum (fun n ↦ (a (n + 1) - a n) * deriv (Ψ n) z) (deriv f z) := by
-    intro z
-    have hd' : ∀ n, Differentiable ℂ (Ψ n) := fun n ↦ (hΨ.memLip n).1
-    have h1 := ((tendstoLocallyUniformlyOn_univ.2 hunif).deriv
-      (.of_forall fun T ↦ (Differentiable.fun_sum fun n _ ↦ (hd' n).const_mul _).differentiableOn)
-      isOpen_univ).tendsto_at (mem_univ z)
-    refine h1.congr fun T ↦ ?_
-    rw [Function.comp_apply, deriv_fun_sum fun n _ ↦ ((hd' n).const_mul _) z]
-    exact Finset.sum_congr rfl fun n _ ↦ deriv_const_mul _ (hd' n z)
+    hΨ.exists_tendstoLocallyUniformly (b := fun n ↦ a (n + 1) - a n) h.strictMono
+      (isSeparated_range_of_gap (by positivity) hgap) hbn
   -- `f'` is bounded on `B`
-  have hbound : ∃ M' : ℝ, ∀ β ∈ B, ‖deriv f β‖ ≤ M' := by
-    obtain ⟨CS, hCS⟩ := h.isSineType.exists_norm_le
-    have hCS' : ∀ x : ℝ, ‖S x‖ ≤ CS := fun x ↦ by simpa using hCS x
-    have hCS0 : 0 ≤ CS := (norm_nonneg _).trans (hCS' 0)
-    have hdS : ∀ x : ℝ, ‖deriv S x‖ ≤ CS * Real.exp Real.pi := by
-      intro x
-      refine (Complex.norm_deriv_le_of_forall_mem_sphere_norm_le (c := (x : ℂ)) (R := 1)
-        (C := CS * Real.exp Real.pi) one_pos
-        h.isSineType.differentiable.diffContOnCl fun w hw ↦ (hCS w).trans ?_).trans_eq
-        (div_one _)
-      rw [mem_sphere_iff_norm] at hw
-      have h1 := Complex.abs_im_le_norm (w - x)
-      rw [hw, Complex.sub_im, Complex.ofReal_im, sub_zero] at h1
-      gcongr
-      exact mul_le_of_le_one_right Real.pi_pos.le h1
-    obtain ⟨k, hk, hSβ⟩ := h.isSineType.exists_le_norm hd
-    obtain ⟨kl, hkl, hlow⟩ := h.exists_le_norm_line hs
-    have hline : ∀ (n : ℤ) (t : ℝ),
-        kl * Real.exp (Real.pi * |t|) ≤ ‖S ((l n + s : ℝ) + t * Complex.I)‖ := by
-      intro n t
-      refine (le_of_eq (by simp)).trans (hlow ((l n + s : ℝ) + t * Complex.I) fun j ↦ ?_)
-      have h3 : (((l n + s : ℝ) : ℂ) + t * Complex.I).re = l n + s := by simp
-      rw [h3]
-      exact le_abs_line_sub h.strictMono (fun n ↦ by linarith [hgap n]) n j
-    obtain ⟨K₂, hK₂⟩ := exists_tsum_inv_sq_le (l := l) (show 0 < 2 * s by positivity) hgap
-    obtain ⟨c₁, hc₁, hBc⟩ := exists_mul_one_add_abs_le (κ := s) (R := s) hs hs.le
-    set CJ : ℝ := CS * (MA * G) / (Real.pi ^ 2 * kl * c₁ ^ 2) with hCJ
-    have hG0 : 0 ≤ MA * G := (norm_nonneg _).trans (hbn 0)
-    have hCJ0 : 0 ≤ CJ := by positivity
-    refine ⟨CS * Real.exp Real.pi * (M + MA * G / k + ‖a (lastBefore l 0 + 1) / S 0‖)
-      + CJ * K₂, fun β hβ ↦ ?_⟩
-    have hβd : ∀ n, 2 * s ≤ |β - l n| := fun n ↦ hsd.trans (hBd β hβ n)
-    obtain ⟨hsumn, hlim⟩ := h.tendsto_of_hasSum_lineKernel hs hgap h0 hβd ha
-    set L : ℂ := ∑' n, (a (n + 1) - a n) * lineKernel S (l n + s) β with hL
-    have hβs : ∀ n, s ≤ |l n + s - β| := by
-      intro n
-      have h1 := abs_sub_le β (l n + s) (l n)
-      rw [add_sub_cancel_left, abs_of_pos hs, abs_sub_comm β (l n + s)] at h1
-      linarith [hβd n]
-    have hLb : ‖L‖ ≤ M + MA * G / k + ‖a (lastBefore l 0 + 1) / S 0‖ := by
-      have hreg : regHilbert S l a β = L
-          + (a (lastBefore l β + 1) - a (lastBefore l β)) / S β
-          - a (lastBefore l 0 + 1) / S 0 := hlim.limUnder_eq
-      have h1 : ‖(a (lastBefore l β + 1) - a (lastBefore l β)) / S β‖ ≤ MA * G / k := by
-        rw [norm_div]
-        refine div_le_div₀ hG0 (hbn _) hk (le_trans ?_ (hSβ β fun w hw ↦ ?_))
-        · exact le_mul_of_one_le_right hk.le (Real.one_le_exp (by positivity))
-        · obtain ⟨n, rfl⟩ := (h.eq_zero_iff _).1 hw
-          rw [← Complex.ofReal_sub, Complex.norm_real]
-          exact hBd β hβ n
-      have h2 : L = regHilbert S l a β
-          - (a (lastBefore l β + 1) - a (lastBefore l β)) / S β
-          + a (lastBefore l 0 + 1) / S 0 := by
-        rw [hreg]; ring
-      rw [h2]
-      refine (norm_add_le _ _).trans (add_le_add ((norm_sub_le _ _).trans
-        (add_le_add (hM β hβ) h1)) le_rfl)
-    -- the two series
-    set J : ℤ → ℂ := fun n ↦ S β / (2 * Real.pi) *
-      ∫ t : ℝ, 1 / (((l n + s : ℝ) + t * Complex.I - β) ^ 2 * S ((l n + s : ℝ) + t * Complex.I))
-      with hJ
-    have hJb : ∀ n, ‖(a (n + 1) - a n) * J n‖ ≤ CJ * (1 / (1 + |β - l n|) ^ 2) := by
-      intro n
-      have hB' : c₁ * (1 + |β - l n|) ≤ |l n + s - β| := by
-        refine hBc _ _ (hβs n) ?_
-        have h1 := abs_sub_le β (l n + s) (l n)
-        rw [add_sub_cancel_left, abs_of_pos hs, abs_sub_comm β (l n + s)] at h1
-        linarith
-      have hpos : 0 < c₁ * (1 + |β - l n|) := by positivity
-      have hint : ‖∫ t : ℝ, 1 / (((l n + s : ℝ) + t * Complex.I - β) ^ 2 *
-          S ((l n + s : ℝ) + t * Complex.I))‖ ≤
-          1 / (c₁ * (1 + |β - l n|)) ^ 2 / kl * (2 / Real.pi) := by
-        simp only [← div_div]
-        refine norm_integral_div_line_le hkl (by positivity) (hline n) fun t ↦ ?_
-        rw [norm_div, norm_one, norm_pow]
-        refine one_div_le_one_div_of_le (by positivity) (pow_le_pow_left₀ hpos.le ?_ 2)
-        have := norm_line_sub_ge (l n + s) t β
-        rw [Complex.ofReal_re] at this
-        exact hB'.trans this
-      have h2pi : ‖(2 * Real.pi : ℂ)‖ = 2 * Real.pi := by
-        simp [abs_of_pos Real.pi_pos]
-      rw [norm_mul]
-      simp only [hJ]
-      rw [norm_mul, norm_div, h2pi]
-      refine (mul_le_mul (hbn n) (mul_le_mul (div_le_div_of_nonneg_right (hCS' β)
-        (by positivity)) hint (norm_nonneg _) (by positivity)) (by positivity) hG0).trans_eq ?_
-      rw [hCJ]
-      field_simp
-    have hJs : Summable fun n ↦ (a (n + 1) - a n) * J n :=
-      .of_norm_bounded ((hK₂ β).1.mul_left CJ) hJb
-    have hJsum : ‖∑' n, (a (n + 1) - a n) * J n‖ ≤ CJ * K₂ := by
-      refine (tsum_of_norm_bounded ((hK₂ β).1.mul_left CJ).hasSum hJb).trans ?_
-      rw [tsum_mul_left]
-      exact mul_le_mul_of_nonneg_left (hK₂ β).2 hCJ0
-    have heq : deriv f β = deriv S β * L + ∑' n, (a (n + 1) - a n) * J n := by
-      rw [← (hfderiv β).tsum_eq, hL, ← tsum_mul_left,
-        ← (hsumn.of_norm.mul_left _).tsum_add hJs]
-      refine tsum_congr fun n ↦ ?_
-      have hne : (β : ℂ).re ≠ l n + s := by
-        rw [Complex.ofReal_re]
-        intro e
-        have h1 := hβs n
-        rw [e, sub_self, abs_zero] at h1
-        linarith
-      rw [hΨ.deriv_eq n _ hne]
-      simp only [hJ]
-      ring
-    rw [heq]
-    refine (norm_add_le _ _).trans (add_le_add ?_ hJsum)
-    rw [norm_mul]
-    refine mul_le_mul (hdS β) (hLb.trans_eq ?_) (norm_nonneg _) (by positivity)
-    ring
-  obtain ⟨M', hM'⟩ := hbound
+  obtain ⟨M', hM'⟩ := h.exists_norm_le_of_hasSum_deriv hs hgap h0 hΨ ha
+    (hasSum_deriv_of_tendstoLocallyUniformly (fun n ↦ (hΨ.memLip n).1) hunif) hd hsd hBd hM
   have hpi : Real.pi / Real.pi = 1 := div_self Real.pi_ne_zero
   have hB' := memBernstein_of_bounded_on Real.pi_pos hB
     (by rwa [hpi, ENNReal.ofReal_one]) hfd.deriv (hft.deriv hfd) hC₁ hM'
-  have hconst : ∀ n : ℤ, f (l n) - a n = f (l 0) - a 0 := by
-    have hstep' : ∀ n : ℤ, f (l (n + 1)) - a (n + 1) = f (l n) - a n := fun n ↦ by
-      linear_combination hfsub n
-    intro n
-    induction n using Int.induction_on with
-    | zero => rfl
-    | succ i ih => rw [hstep', ih]
-    | pred i ih =>
-      rw [← ih, ← hstep' (-(i : ℤ) - 1), sub_add_cancel]
+  have hper : Function.Periodic (fun n : ℤ ↦ f (l n) - a n) 1 := fun n ↦ by
+    linear_combination hfsub n
   refine ⟨fun z ↦ f z - (f (l 0) - a 0), ⟨hfd.sub_const _, ?_⟩, fun n ↦ ?_⟩
   · have : deriv (fun z ↦ f z - (f (l 0) - a 0)) = deriv f := by
       ext z
       rw [deriv_sub_const]
     rwa [this]
-  · linear_combination hconst n
+  · have hconst : f (l n) - a n = f (l 0) - a 0 := by simpa using hper.int_mul_eq n
+    linear_combination hconst
 
 /-! ### The Hilbert transform of a function on the zeros -/
 
@@ -496,11 +484,14 @@ private lemma norm_integral_line_le {F : ℂ → ℂ} {x c D : ℝ} (hD : 0 ≤ 
   have hcxpos : 0 < |c - x| := abs_pos.2 hcx'
   have hπ : 0 < Real.pi / 2 := by positivity
   have i1 : Integrable fun t : ℝ ↦ (c ^ 2 + t ^ 2)⁻¹ / 2 :=
-    (integrable_inv_sq_add_sq hc).div_const 2
+    ((TauCeti.integrable_inv_sq_add_sq hc).congr
+      (.of_forall fun t ↦ by rw [add_comm])).div_const 2
   have i2 : Integrable fun t : ℝ ↦ ((c - x) ^ 2 + t ^ 2)⁻¹ / 2 :=
-    (integrable_inv_sq_add_sq hcx').div_const 2
+    ((TauCeti.integrable_inv_sq_add_sq hcx').congr
+      (.of_forall fun t ↦ by rw [add_comm])).div_const 2
   have i3 : Integrable fun t : ℝ ↦ Real.exp (-(Real.pi / 2) * |t|) / |c - x| :=
-    (integrable_exp_neg_mul_abs hπ).div_const _
+    ((TauCeti.integrable_exp_neg_mul_abs hπ).congr
+      (.of_forall fun t ↦ by rw [neg_mul])).div_const _
   have i12 : Integrable fun t : ℝ ↦
       (c ^ 2 + t ^ 2)⁻¹ / 2 + ((c - x) ^ 2 + t ^ 2)⁻¹ / 2 := i1.add i2
   have i123 : Integrable fun t : ℝ ↦
@@ -526,7 +517,8 @@ private lemma norm_integral_line_le {F : ℂ → ℂ} {x c D : ℝ} (hD : 0 ≤ 
       rwa [Complex.ofReal_re] at this
   · rw [integral_const_mul, integral_add i12 i3, integral_add i1 i2, integral_div, integral_div,
       integral_div, integral_inv_sq_add_sq hc, integral_inv_sq_add_sq hcx',
-      integral_exp_neg_mul_abs hπ]
+      show (∫ t : ℝ, Real.exp (-(Real.pi / 2) * |t|)) = 2 / (Real.pi / 2) by
+        simpa only [neg_mul] using TauCeti.integral_exp_neg_mul_abs hπ]
     field_simp
     ring
 
@@ -540,135 +532,122 @@ private lemma IsSineTypeSeq.hilbertSum_eq_integral_sub (h : IsSineTypeSeq S l) {
     hilbertSum S l (fun n ↦ g (l n)) x N =
       1 / (2 * Real.pi) * ((∫ t : ℝ, G (c₂ + t * Complex.I)) -
         ∫ t : ℝ, G (c₁ + t * Complex.I)) + g x / S x - g 0 / S 0 := by
-  have hxC : (x : ℂ) ≠ 0 := by exact_mod_cast hx0
-  have hSx : S x ≠ 0 := h.apply_ne_zero hx
-  have hS0 : S 0 ≠ 0 := h.apply_zero_ne
-  have hdiff := h.isSineType.differentiable
-  have hcc : c₁ < c₂ := h1.trans_le ((min_le_left _ _).trans ((le_max_left _ _).trans h2.le))
-  have hx2 : x < c₂ := (le_max_left _ _).trans_lt h2
-  have h02 : 0 < c₂ := (le_max_right _ _).trans_lt h2
+  subst hG
   have hx1 : c₁ < x := h1.trans_le (min_le_left _ _)
   have h01 : c₁ < 0 := h1.trans_le (min_le_right _ _)
-  set Z : Finset ℂ := (Finset.Icc (-N : ℤ) N).image fun n ↦ (l n : ℂ) with hZ
-  set P : Finset ℂ := insert (x : ℂ) (insert 0 Z) with hP
-  set r : ℂ → ℂ := fun p ↦ if p = x then -(g x / S x) else if p = 0 then g 0 / S 0
-    else g p * (1 / (x - p) + 1 / p) / deriv S p with hr
-  have hZmem : ∀ p ∈ Z, ∃ n ∈ Finset.Icc (-N : ℤ) N, (l n : ℂ) = p := fun p hp ↦
-    Finset.mem_image.1 hp
-  have hZne : ∀ n : ℤ, (l n : ℂ) ≠ x ∧ (l n : ℂ) ≠ 0 := fun n ↦
-    ⟨by exact_mod_cast (hx n).symm, by exact_mod_cast h.ne_zero n⟩
-  have hPre : ∀ p ∈ P, c₁ < p.re ∧ p.re < c₂ := by
-    intro p hp
-    rw [hP, Finset.mem_insert, Finset.mem_insert] at hp
-    rcases hp with rfl | rfl | hp
-    · exact ⟨by simpa using hx1, by simpa using hx2⟩
-    · exact ⟨by simpa using h01, by simpa using h02⟩
-    · obtain ⟨n, hn, rfl⟩ := hZmem p hp
-      rw [Finset.mem_Icc] at hn
-      have h3 := h.strictMono.monotone hn.1
-      have h4 := h.strictMono.monotone hn.2
-      rw [Complex.ofReal_re]
-      exact ⟨by linarith, by linarith⟩
-  have hGd : ∀ z : ℂ, c₁ ≤ z.re → z.re ≤ c₂ → z ∉ P → DifferentiableAt ℂ G z := by
-    intro z h3 h4 hz
-    rw [hP, Finset.mem_insert, Finset.mem_insert, not_or, not_or] at hz
-    obtain ⟨hzx, hz0, hzZ⟩ := hz
-    have hSz : S z ≠ 0 := by
-      intro h5
-      obtain ⟨n, rfl⟩ := (h.eq_zero_iff _).1 h5
-      rw [Complex.ofReal_re] at h3 h4
-      have hn1 : -(N : ℤ) - 1 < n := h.strictMono.lt_iff_lt.1 (h1l.trans_le h3)
-      have hn2 : n < (N : ℤ) + 1 := h.strictMono.lt_iff_lt.1 (h4.trans_lt h2r)
-      exact hzZ (Finset.mem_image.2 ⟨n, Finset.mem_Icc.2 ⟨by omega, by omega⟩, rfl⟩)
-    have hxz : (x : ℂ) - z ≠ 0 := sub_ne_zero.2 (Ne.symm hzx)
-    rw [hG]
-    change DifferentiableAt ℂ (fun w : ℂ ↦ g w * (1 / (x - w) + 1 / w) / S w) z
-    refine DifferentiableAt.div ((hg z).mul ?_) (hdiff z) hSz
-    fun_prop (disch := assumption)
-  have hres : ∀ p ∈ P, Tendsto (fun z ↦ (z - p) * G z) (𝓝[≠] p) (𝓝 (r p)) := by
-    intro p hp
-    have hcont : ∀ (F : ℂ → ℂ), Differentiable ℂ F → ∀ q : ℂ,
-        Tendsto F (𝓝[≠] q) (𝓝 (F q)) := fun F hF q ↦
-      (hF q).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-    have hid : ∀ q : ℂ, Tendsto (fun z : ℂ ↦ z) (𝓝[≠] q) (𝓝 q) := fun q ↦
-      tendsto_id.mono_left nhdsWithin_le_nhds
-    rw [hP, Finset.mem_insert, Finset.mem_insert] at hp
-    rcases hp with rfl | rfl | hp
-    · have h3 : Tendsto (fun z : ℂ ↦ g z * ((z - x) / z - 1) / S z) (𝓝[≠] (x : ℂ))
-          (𝓝 (g x * (((x : ℂ) - x) / x - 1) / S x)) :=
-        ((hcont g hg _).mul ((((hid _).sub_const _).div (hid _) hxC).sub_const _)).div
-          (hcont S hdiff _) hSx
-      have hrp : r x = g x * (((x : ℂ) - x) / x - 1) / S x := by
-        simp only [hr, ite_true, sub_self, zero_div, zero_sub]
-        ring
-      rw [hrp]
-      refine h3.congr' ?_
-      filter_upwards [self_mem_nhdsWithin] with z hz
-      have h4 : z - x ≠ 0 := sub_ne_zero.2 hz
-      have e : (z - x) * (1 / (x - z)) = -1 := by
-        rw [← neg_sub z (x : ℂ), one_div_neg_eq_neg_one_div, mul_neg, mul_one_div_cancel h4]
-      have e' : (z - x) * (1 / (x - z) + 1 / z) = (z - x) / z - 1 := by
-        rw [mul_add, e, mul_one_div]
-        ring
-      simp only [hG]
-      rw [← e']
-      ring
-    · have h3 : Tendsto (fun z : ℂ ↦ g z * (z / (x - z) + 1) / S z) (𝓝[≠] (0 : ℂ))
-          (𝓝 (g 0 * (0 / (x - 0) + 1) / S 0)) :=
-        ((hcont g hg _).mul (((hid _).div (tendsto_const_nhds.sub (hid _))
-          (by simpa using hxC)).add_const _)).div (hcont S hdiff _) hS0
-      have hrp : r 0 = g 0 * (0 / (x - 0) + 1) / S 0 := by
-        simp only [hr, ite_eq_right hxC.symm, ite_true, zero_div, zero_add, mul_one]
-      rw [hrp]
-      refine h3.congr' ?_
-      filter_upwards [self_mem_nhdsWithin] with z hz
-      have hz' : z ≠ 0 := hz
-      have e' : z * (1 / (x - z) + 1 / z) = z / (x - z) + 1 := by
-        rw [mul_add, mul_one_div, mul_one_div_cancel hz']
-      simp only [hG]
-      rw [← e', sub_zero]
-      ring
-    · obtain ⟨n, -, rfl⟩ := hZmem p hp
-      obtain ⟨hnx, hn0⟩ := hZne n
-      have hslope := (hasDerivAt_iff_tendsto_slope.1 (hdiff (l n)).hasDerivAt).inv₀
-        (h.isSineType.simple _ (h.apply_zero n))
-      have h3 : Tendsto (fun z : ℂ ↦ g z * (1 / (x - z) + 1 / z)) (𝓝[≠] (l n : ℂ))
-          (𝓝 (g (l n) * (1 / (x - l n) + 1 / (l n : ℂ)))) :=
-        (hcont g hg _).mul ((tendsto_const_nhds.div (tendsto_const_nhds.sub (hid _))
-          (sub_ne_zero.2 hnx.symm)).add (tendsto_const_nhds.div (hid _) hn0))
-      have hrp : r (l n) = (deriv S (l n))⁻¹ *
-          (g (l n) * (1 / (x - l n) + 1 / (l n : ℂ))) := by
-        simp only [hr, ite_eq_right hnx, ite_eq_right hn0]
-        rw [div_eq_inv_mul]
-      rw [hrp]
-      refine (hslope.mul h3).congr fun z ↦ ?_
-      rw [slope_def_field, h.apply_zero, sub_zero, inv_div]
-      simp only [hG]
-      ring
-  have hmain := integral_verticalLine_sub_integral_verticalLine_of_tendsto hcc P hPre r hGd
-    hres (T := 1) (C := D) fun z _ _ hz ↦ hdecay z hz
-  have hsum : ∑ p ∈ P, r p =
-      -(g x / S x) + (g 0 / S 0 + hilbertSum S l (fun n ↦ g (l n)) x N) := by
-    have hxZ : (x : ℂ) ∉ insert 0 Z := by
-      rw [Finset.mem_insert, not_or]
-      refine ⟨hxC, fun hp ↦ ?_⟩
-      obtain ⟨n, -, e⟩ := hZmem _ hp
-      exact (hZne n).1 e
-    have h0Z : (0 : ℂ) ∉ Z := fun hp ↦ by
-      obtain ⟨n, -, e⟩ := hZmem _ hp
-      exact (hZne n).2 e
-    have hrx : r x = -(g x / S x) := by simp [hr]
-    have hr0 : r 0 = g 0 / S 0 := by simp only [hr, ite_eq_right hxC.symm, ite_true]
-    rw [hP, Finset.sum_insert hxZ, Finset.sum_insert h0Z, hrx, hr0, hZ,
-      Finset.sum_image fun a _ b _ e ↦ h.strictMono.injective (Complex.ofReal_injective e)]
-    congr 2
-    refine Finset.sum_congr rfl fun n _ ↦ ?_
-    simp only [hr, ite_eq_right (hZne n).1, ite_eq_right (hZne n).2]
-    ring
-  rw [hmain, hsum]
-  have hpi : (Real.pi : ℂ) ≠ 0 := by exact_mod_cast Real.pi_ne_zero
-  field_simp
+  have hx2 : x < c₂ := (le_max_left _ _).trans_lt h2
+  have h02 : 0 < c₂ := (le_max_right _ _).trans_lt h2
+  have hlow := lt_iff_of_mem_gap h.strictMono (m := -N - 1) h1l (by rwa [sub_add_cancel])
+  have hup := lt_iff_of_mem_gap h.strictMono h2l h2r
+  have hZ : ∀ n, n ∈ Finset.Icc (-N : ℤ) N ↔ c₁ < l n ∧ l n < c₂ := by
+    intro n
+    rw [Finset.mem_Icc, (hlow n).1, (hup n).2]
+    omega
+  have hlc : ∀ n, l n ≠ c₁ ∧ l n ≠ c₂ := by
+    intro n
+    constructor
+    · intro e
+      have h3 := (hlow n).1
+      have h4 := (hlow n).2
+      rw [e] at h3 h4
+      simp only [lt_irrefl, false_iff] at h3 h4
+      omega
+    · intro e
+      have h3 := (hup n).1
+      have h4 := (hup n).2
+      rw [e] at h3 h4
+      simp only [lt_irrefl, false_iff] at h3 h4
+      omega
+  have hmain := h.integral_line_sub_eq_sum_residues hg hx hx0 (h01.trans h02) h01.ne h02.ne'
+    hx1.ne' hx2.ne (Finset.Icc (-N : ℤ) N) hZ hlc fun z _ _ hz ↦ hdecay z hz
+  rw [ite_eq_left ⟨hx1, hx2⟩, ite_eq_left ⟨h01, h02⟩] at hmain
+  rw [hmain, hilbertSum]
   ring
+
+/-- The bound of the integrand `g(z) (1/(x - z) + 1/z) / S(z)` where `|S z| ≥ κ e^{π |Im z|}`. -/
+private lemma norm_hilbert_integrand_le {g : ℂ → ℂ} {A κ x : ℝ} {z : ℂ} (hA : 0 ≤ A)
+    (hgb : ‖g z‖ ≤
+      A * (1 + ‖z‖ * Real.exp (-(Real.pi / 2) * |z.im|)) * Real.exp (Real.pi * |z.im|))
+    (hκ : 0 < κ) (hS : κ * Real.exp (Real.pi * |z.im|) ≤ ‖S z‖) (hz0 : z ≠ 0) (hzx : z ≠ x) :
+    ‖g z * (1 / (x - z) + 1 / z) / S z‖ ≤ |x| * A / κ *
+      (1 / (‖z‖ * ‖x - z‖) + Real.exp (-(Real.pi / 2) * |z.im|) / ‖x - z‖) := by
+  have hxz : (x : ℂ) - z ≠ 0 := sub_ne_zero.2 hzx.symm
+  have : 0 < ‖z‖ := norm_pos_iff.2 hz0
+  have : 0 < ‖x - z‖ := norm_pos_iff.2 hxz
+  have e : 1 / ((x : ℂ) - z) + 1 / z = x / ((x - z) * z) := by
+    rw [div_add_div _ _ hxz hz0, one_mul, mul_one, add_sub_cancel]
+  rw [e, norm_div, norm_mul, norm_div, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  refine (div_le_div₀ (by positivity) (mul_le_mul_of_nonneg_right hgb (by positivity))
+    (by positivity) hS).trans_eq ?_
+  field_simp
+
+/-- The integrand of the Hilbert transform is `O(|Im z|⁻²)`, which the residue theorem between two
+vertical lines needs. -/
+private lemma IsSineTypeSeq.exists_norm_integrand_le (h : IsSineTypeSeq S l) {g : ℂ → ℂ} {A : ℝ}
+    (hA : 0 ≤ A) (hgb : ∀ z : ℂ, ‖g z‖ ≤
+      A * (1 + ‖z‖ * Real.exp (-(Real.pi / 2) * |z.im|)) * Real.exp (Real.pi * |z.im|))
+    (x : ℝ) : ∃ D : ℝ, ∀ z : ℂ, 1 ≤ |z.im| →
+      ‖g z * (1 / (x - z) + 1 / z) / S z‖ ≤ D / z.im ^ 2 := by
+  obtain ⟨k, hk, hb⟩ := h.isSineType.exists_le_norm (κ := 1) one_pos
+  refine ⟨|x| * A / k * (1 + 2 / Real.pi), fun z hz ↦ ?_⟩
+  have him : z.im ≠ 0 := abs_pos.1 (one_pos.trans_le hz)
+  have hz0 : z ≠ 0 := fun e ↦ him (by simp [e])
+  have hzx : z ≠ x := fun e ↦ him (by simp [e])
+  have hSz : k * Real.exp (Real.pi * |z.im|) ≤ ‖S z‖ := by
+    refine hb z fun w hw ↦ ?_
+    obtain ⟨m, rfl⟩ := (h.eq_zero_iff _).1 hw
+    refine hz.trans (le_trans ?_ (Complex.abs_im_le_norm _))
+    simp
+  refine (norm_hilbert_integrand_le hA (hgb z) hk hSz hz0 hzx).trans ?_
+  rw [mul_div_assoc (|x| * A / k)]
+  refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+  have hy : 0 < |z.im| := one_pos.trans_le hz
+  have n1 : |z.im| ≤ ‖z‖ := Complex.abs_im_le_norm z
+  have n2 : |z.im| ≤ ‖(x : ℂ) - z‖ := le_trans (by simp) (Complex.abs_im_le_norm (x - z))
+  have e1 : 1 / (‖z‖ * ‖(x : ℂ) - z‖) ≤ 1 / z.im ^ 2 := by
+    rw [← sq_abs, sq]
+    exact one_div_le_one_div_of_le (by positivity) (mul_le_mul n1 n2 hy.le (norm_nonneg _))
+  have e2 : Real.exp (-(Real.pi / 2) * |z.im|) / ‖(x : ℂ) - z‖ ≤ 2 / Real.pi / z.im ^ 2 := by
+    have h3 : Real.exp (-(Real.pi / 2) * |z.im|) ≤ 2 / Real.pi / |z.im| := by
+      have h4 : Real.pi / 2 * |z.im| ≤ Real.exp (Real.pi / 2 * |z.im|) := by
+        linarith [Real.add_one_le_exp (Real.pi / 2 * |z.im|)]
+      rw [neg_mul, Real.exp_neg]
+      refine (inv_anti₀ (by positivity) h4).trans_eq ?_
+      field_simp
+    refine (div_le_div₀ (by positivity) h3 hy n2).trans_eq ?_
+    rw [div_div, ← sq, sq_abs]
+  refine (add_le_add e1 e2).trans_eq ?_
+  rw [← add_div]
+
+/-- The integrals of the integrand over lines that go to infinity, away from the zeros, tend to
+zero. -/
+private lemma IsSineTypeSeq.tendsto_integral_line (h : IsSineTypeSeq S l) {g : ℂ → ℂ} {A : ℝ}
+    (hA : 0 ≤ A) (hgb : ∀ z : ℂ, ‖g z‖ ≤
+      A * (1 + ‖z‖ * Real.exp (-(Real.pi / 2) * |z.im|)) * Real.exp (Real.pi * |z.im|))
+    {x s : ℝ} (hs : 0 < s) {c : ℕ → ℝ} (hc : Tendsto (fun N ↦ |c N|) atTop atTop)
+    (hfar : ∀ N, c N ≠ 0 ∧ c N ≠ x ∧ ∀ n, s ≤ |c N - l n|) :
+    Tendsto (fun N ↦ ∫ t : ℝ, g (c N + t * Complex.I) *
+      (1 / (x - (c N + t * Complex.I)) + 1 / (c N + t * Complex.I)) / S (c N + t * Complex.I))
+      atTop (𝓝 0) := by
+  obtain ⟨k, hk, hlow⟩ := h.exists_le_norm_line hs
+  have hc' : Tendsto (fun N ↦ |c N - x|) atTop atTop := by
+    refine tendsto_atTop_mono (fun N ↦ ?_) (tendsto_atTop_add_const_right _ (-|x|) hc)
+    linarith [abs_sub_abs_le_abs_sub (c N) x]
+  have hlim := (((tendsto_const_nhds (x := Real.pi)).div_atTop hc).div_const 2 |>.add
+    (((tendsto_const_nhds (x := Real.pi)).div_atTop hc').div_const 2) |>.add
+    ((tendsto_const_nhds (x := 4 / Real.pi)).div_atTop hc')).const_mul (|x| * A / k)
+  simp only [zero_div, add_zero, mul_zero] at hlim
+  refine squeeze_zero_norm (fun N ↦ ?_) hlim
+  obtain ⟨hc0, hcx, hcl⟩ := hfar N
+  refine norm_integral_line_le (F := fun z ↦ g z * (1 / (x - z) + 1 / z) / S z)
+    (by positivity) hc0 hcx fun t ↦ ?_
+  set z : ℂ := c N + t * Complex.I with hz
+  have hzre : z.re = c N := by simp [hz]
+  have hzim : z.im = t := by simp [hz]
+  have hz0 : z ≠ 0 := fun e ↦ hc0 (by rw [← hzre, e, Complex.zero_re])
+  have hzx : z ≠ x := fun e ↦ hcx (by rw [← hzre, e, Complex.ofReal_re])
+  have := norm_hilbert_integrand_le hA (hgb z) hk (hlow z (by rwa [hzre])) hz0 hzx
+  rwa [hzim] at this
 
 /-- The residue theorem and the limit for `g` of growth `(1 + |ζ| e^{-π |Im ζ| / 2}) e^{π |Im ζ|}`;
 this covers both pieces of the decomposition of Lemma 2. -/
@@ -681,37 +660,6 @@ private lemma IsSineTypeSeq.tendsto_hilbertSum_of_le (h : IsSineTypeSeq S l) {g 
   obtain ⟨d, hd, hxd⟩ := h.exists_le_abs_sub hx
   obtain ⟨s, hs, hsd, hgap, h0⟩ := h.exists_shift hd
   have hδ : 0 < 2 * s := by positivity
-  obtain ⟨k, hk, hlow⟩ := h.exists_le_norm_line hs
-  obtain ⟨k₂, hk₂, hb₂⟩ := h.isSineType.exists_le_norm (κ := 1) one_pos
-  set G : ℂ → ℂ := fun z ↦ g z * (1 / (x - z) + 1 / z) / S z with hG
-  -- the bound of the integrand
-  have hGb : ∀ (z : ℂ) (κ : ℝ), 0 < κ → κ * Real.exp (Real.pi * |z.im|) ≤ ‖S z‖ → z ≠ 0 →
-      z ≠ x → ‖G z‖ ≤ |x| * A / κ *
-        (1 / (‖z‖ * ‖x - z‖) + Real.exp (-(Real.pi / 2) * |z.im|) / ‖x - z‖) := by
-    intro z κ hκ hS hz0 hzx
-    have hxz : (x : ℂ) - z ≠ 0 := sub_ne_zero.2 hzx.symm
-    have : 0 < ‖z‖ := norm_pos_iff.2 hz0
-    have : 0 < ‖x - z‖ := norm_pos_iff.2 hxz
-    have e : 1 / ((x : ℂ) - z) + 1 / z = x / ((x - z) * z) := by
-      rw [div_add_div _ _ hxz hz0, one_mul, mul_one, add_sub_cancel]
-    simp only [hG]
-    rw [e, norm_div, norm_mul, norm_div, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-    refine (div_le_div₀ (by positivity) (mul_le_mul_of_nonneg_right (hgb z) (by positivity))
-      (by positivity) hS).trans_eq ?_
-    field_simp
-  -- the integrals over the lines tend to zero
-  have hint : ∀ c : ℝ, c ≠ 0 → c ≠ x → (∀ n, s ≤ |c - l n|) →
-      ‖∫ t : ℝ, G (c + t * Complex.I)‖ ≤ |x| * A / k *
-        (Real.pi / |c| / 2 + Real.pi / |c - x| / 2 + 4 / Real.pi / |c - x|) := by
-    intro c hc hcx hcl
-    refine norm_integral_line_le (by positivity) hc hcx fun t ↦ ?_
-    set z : ℂ := c + t * Complex.I with hz
-    have hzre : z.re = c := by simp [hz]
-    have hzim : z.im = t := by simp [hz]
-    have hz0 : z ≠ 0 := fun e ↦ hc (by rw [← hzre, e, Complex.zero_re])
-    have hzx : z ≠ x := fun e ↦ hcx (by rw [← hzre, e, Complex.ofReal_re])
-    have := hGb z k hk (hlow z (by rwa [hzre])) hz0 hzx
-    rwa [hzim] at this
   set c₂ : ℕ → ℝ := fun N ↦ l N + s with hc₂
   set c₁ : ℕ → ℝ := fun N ↦ l (-N) - s with hc₁
   have htop : Tendsto c₂ atTop atTop :=
@@ -720,27 +668,13 @@ private lemma IsSineTypeSeq.tendsto_hilbertSum_of_le (h : IsSineTypeSeq S l) {g 
   have hbot : Tendsto c₁ atTop atBot :=
     tendsto_atBot_add_const_right _ _ ((tendsto_atBot_of_gap hδ hgap).comp
       (tendsto_neg_atTop_atBot.comp tendsto_natCast_atTop_atTop))
-  have hzero : ∀ c : ℕ → ℝ, Tendsto (fun N ↦ |c N|) atTop atTop →
-      (∀ᶠ N in atTop, c N ≠ 0 ∧ c N ≠ x ∧ ∀ n, s ≤ |c N - l n|) →
-      Tendsto (fun N ↦ ∫ t : ℝ, G (c N + t * Complex.I)) atTop (𝓝 0) := by
-    intro c hc hev
-    have hc' : Tendsto (fun N ↦ |c N - x|) atTop atTop := by
-      refine tendsto_atTop_mono (fun N ↦ ?_) (tendsto_atTop_add_const_right _ (-|x|) hc)
-      linarith [abs_sub_abs_le_abs_sub (c N) x]
-    have hlim := (((tendsto_const_nhds (x := Real.pi)).div_atTop hc).div_const 2 |>.add
-      (((tendsto_const_nhds (x := Real.pi)).div_atTop hc').div_const 2) |>.add
-      ((tendsto_const_nhds (x := 4 / Real.pi)).div_atTop hc')).const_mul (|x| * A / k)
-    simp only [zero_div, add_zero, mul_zero] at hlim
-    refine squeeze_zero_norm' ?_ hlim
-    filter_upwards [hev] with N hN
-    exact hint _ hN.1 hN.2.1 hN.2.2
-  -- the lines avoid the zeros
+  -- the lines avoid the zeros, `x` and `0`
+  have hgap' : ∀ n, l n + s + s ≤ l (n + 1) := fun n ↦ by linarith [hgap n]
   have hd2 : ∀ (N : ℕ) (n : ℤ), s ≤ |c₂ N - l n| := fun N n ↦
-    le_abs_line_sub h.strictMono (fun m ↦ by linarith [hgap m]) _ _
+    le_abs_line_sub h.strictMono le_rfl hgap' _ _
   have hd1 : ∀ (N : ℕ) (n : ℤ), s ≤ |c₁ N - l n| := by
     intro N n
-    have : s ≤ |l (-N - 1) + s - l n| :=
-      le_abs_line_sub h.strictMono (fun m ↦ by linarith [hgap m]) _ _
+    have : s ≤ |l (-N - 1) + s - l n| := le_abs_line_sub h.strictMono le_rfl hgap' _ _
     have hg := hgap (-N - 1)
     rw [sub_add_cancel] at hg
     simp only [hc₁]
@@ -749,9 +683,8 @@ private lemma IsSineTypeSeq.tendsto_hilbertSum_of_le (h : IsSineTypeSeq S l) {g 
       exact le_trans (by linarith) (neg_le_abs _)
     · have := h.strictMono.monotone (show n ≤ -N - 1 by omega)
       exact le_trans (by linarith) (le_abs_self _)
-  have hne0 : ∀ c : ℝ, (∀ n, s ≤ |c - l n|) → ∀ y : ℝ, (∀ n, 2 * s ≤ |y - l n|) →
-      (∃ n, |c - l n| = s) → c ≠ y := by
-    rintro c - y hy ⟨n, hn⟩ rfl
+  have hne : ∀ c y : ℝ, (∀ n, 2 * s ≤ |y - l n|) → (∃ n, |c - l n| = s) → c ≠ y := by
+    rintro c y hy ⟨n, hn⟩ rfl
     linarith [hy n]
   have h00 : ∀ n, 2 * s ≤ |0 - l n| := fun n ↦ by rw [zero_sub, abs_neg]; exact h0 n
   have hxs : ∀ n, 2 * s ≤ |x - l n| := fun n ↦ hsd.trans (hxd n)
@@ -759,44 +692,13 @@ private lemma IsSineTypeSeq.tendsto_hilbertSum_of_le (h : IsSineTypeSeq S l) {g 
     ⟨N, by simp only [hc₂]; rw [add_sub_cancel_left, abs_of_pos hs]⟩
   have he1 : ∀ N : ℕ, ∃ n, |c₁ N - l n| = s := fun N ↦
     ⟨-N, by simp only [hc₁]; rw [sub_sub_cancel_left, abs_neg, abs_of_pos hs]⟩
-  have hz2 := hzero c₂ (tendsto_abs_atTop_atTop.comp htop) (.of_forall fun N ↦
-    ⟨hne0 _ (hd2 N) 0 h00 (he2 N), hne0 _ (hd2 N) x hxs (he2 N), hd2 N⟩)
-  have hz1 := hzero c₁ (tendsto_abs_atBot_atTop.comp hbot) (.of_forall fun N ↦
-    ⟨hne0 _ (hd1 N) 0 h00 (he1 N), hne0 _ (hd1 N) x hxs (he1 N), hd1 N⟩)
-  have hdecay : ∀ z : ℂ, 1 ≤ |z.im| →
-      ‖G z‖ ≤ |x| * A / k₂ * (1 + 2 / Real.pi) / z.im ^ 2 := by
-    intro z hz
-    have him : z.im ≠ 0 := abs_pos.1 (one_pos.trans_le hz)
-    have hz0 : z ≠ 0 := fun e ↦ him (by simp [e])
-    have hzx : z ≠ x := fun e ↦ him (by simp [e])
-    have hSz : k₂ * Real.exp (Real.pi * |z.im|) ≤ ‖S z‖ := by
-      refine hb₂ z fun w hw ↦ ?_
-      obtain ⟨m, rfl⟩ := (h.eq_zero_iff _).1 hw
-      refine hz.trans (le_trans ?_ (Complex.abs_im_le_norm _))
-      simp
-    refine (hGb z k₂ hk₂ hSz hz0 hzx).trans ?_
-    rw [mul_div_assoc (|x| * A / k₂)]
-    refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-    have hy : 0 < |z.im| := one_pos.trans_le hz
-    have n1 : |z.im| ≤ ‖z‖ := Complex.abs_im_le_norm z
-    have n2 : |z.im| ≤ ‖(x : ℂ) - z‖ :=
-      le_trans (by simp) (Complex.abs_im_le_norm (x - z))
-    have e1 : 1 / (‖z‖ * ‖(x : ℂ) - z‖) ≤ 1 / z.im ^ 2 := by
-      rw [← sq_abs, sq]
-      exact one_div_le_one_div_of_le (by positivity) (mul_le_mul n1 n2 hy.le (norm_nonneg _))
-    have e2 : Real.exp (-(Real.pi / 2) * |z.im|) / ‖(x : ℂ) - z‖ ≤
-        2 / Real.pi / z.im ^ 2 := by
-      have h3 : Real.exp (-(Real.pi / 2) * |z.im|) ≤ 2 / Real.pi / |z.im| := by
-        have h4 : Real.pi / 2 * |z.im| ≤ Real.exp (Real.pi / 2 * |z.im|) := by
-          linarith [Real.add_one_le_exp (Real.pi / 2 * |z.im|)]
-        rw [neg_mul, Real.exp_neg]
-        refine (inv_anti₀ (by positivity) h4).trans_eq ?_
-        field_simp
-      refine (div_le_div₀ (by positivity) h3 hy n2).trans_eq ?_
-      rw [div_div, ← sq, sq_abs]
-    refine (add_le_add e1 e2).trans_eq ?_
-    rw [← add_div]
+  have hz2 := h.tendsto_integral_line hA hgb (x := x) hs (tendsto_abs_atTop_atTop.comp htop)
+    fun N ↦ ⟨hne _ 0 h00 (he2 N), hne _ x hxs (he2 N), hd2 N⟩
+  have hz1 := h.tendsto_integral_line hA hgb (x := x) hs (tendsto_abs_atBot_atTop.comp hbot)
+    fun N ↦ ⟨hne _ 0 h00 (he1 N), hne _ x hxs (he1 N), hd1 N⟩
   -- the residue theorem between the two lines
+  set G : ℂ → ℂ := fun z ↦ g z * (1 / (x - z) + 1 / z) / S z with hG
+  obtain ⟨D, hdecay⟩ := h.exists_norm_integrand_le hA hgb x
   have key : ∀ᶠ N : ℕ in atTop, hilbertSum S l (fun n ↦ g (l n)) x N =
       1 / (2 * Real.pi) * ((∫ t : ℝ, G (c₂ N + t * Complex.I)) -
         ∫ t : ℝ, G (c₁ N + t * Complex.I)) + g x / S x - g 0 / S 0 := by
@@ -810,10 +712,10 @@ private lemma IsSineTypeSeq.tendsto_hilbertSum_of_le (h : IsSineTypeSeq S l) {g 
   refine Tendsto.congr' (EventuallyEq.symm key) ?_
   have := (((hz2.sub hz1).const_mul (1 / (2 * Real.pi) : ℂ)).add_const (g x / S x)).sub_const
     (g 0 / S 0)
-  simpa using this
+  simpa [hG] using this
 
 /-- **The Hilbert transform of a trace**: for `f ∈ B¹_π` the limit (16) is
-`f(x)/S(x) - f(0)/S(0)`. (The paper has this for `f₁` with a slip in the final formula.) -/
+`f(x)/S(x) - f(0)/S(0)`. -/
 theorem IsSineTypeSeq.tendsto_hilbertSum (h : IsSineTypeSeq S l) {f : ℂ → ℂ}
     (hf : MemLip Real.pi f) {x : ℝ} (hx : ∀ n, x ≠ l n) :
     Tendsto (hilbertSum S l (fun n ↦ f (l n)) x) atTop (𝓝 (f x / S x - f 0 / S 0)) := by
@@ -894,7 +796,7 @@ theorem IsSineTypeSeq.exists_memLip_iff (h : IsSineTypeSeq S l) {B : Set ℝ}
     obtain ⟨d, hd, hBd⟩ := hBl
     obtain ⟨Mf, hMf⟩ := hf.2.2.2
     obtain ⟨δ, G, hδ, hg⟩ := h.isSineType.exists_gap_le h.strictMono h.eq_zero_iff
-    obtain ⟨k, hk, hSβ⟩ := h.isSineType.exists_le_norm hd
+    obtain ⟨k, hk, hSβ⟩ := h.exists_le_norm_ofReal hd
     have hMf0 : 0 ≤ Mf := (norm_nonneg _).trans (hMf 0)
     refine ⟨Mf * G / k + ‖f 0 / S 0‖, fun β hβ ↦ ?_⟩
     have hβl : ∀ n, β ≠ l n := fun n e ↦ by
@@ -919,14 +821,10 @@ theorem IsSineTypeSeq.exists_memLip_iff (h : IsSineTypeSeq S l) {B : Set ℝ}
     rw [← hm] at h1 h2
     have hG0 : 0 ≤ G := by linarith [(hg 0).1, (hg 0).2]
     refine div_le_div₀ (mul_nonneg hMf0 hG0) ((hf.norm_sub_le hMf _ _).trans ?_) hk
-      (le_trans ?_ (hSβ β fun w hw ↦ ?_))
-    · refine mul_le_mul_of_nonneg_left ?_ hMf0
-      rw [abs_le]
-      constructor <;> linarith [(hg m).2]
-    · exact le_mul_of_one_le_right hk.le (Real.one_le_exp (by positivity))
-    · obtain ⟨n, rfl⟩ := (h.eq_zero_iff _).1 hw
-      rw [← Complex.ofReal_sub, Complex.norm_real]
-      exact hBd β hβ n
+      (hSβ β (hBd β hβ))
+    refine mul_le_mul_of_nonneg_left ?_ hMf0
+    rw [abs_le]
+    constructor <;> linarith [(hg m).2]
   · rintro ⟨M, hM⟩
     exact h.exists_memLip_of_bounded hB hBl hD ha hM
 

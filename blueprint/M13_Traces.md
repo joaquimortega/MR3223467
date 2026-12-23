@@ -35,3 +35,12 @@ with unchanged statements) and `Traces.lean` (items 4–9).
   the conditions on the lines.
 * Item 7: the two pieces `f₁`, `f₂` are treated by one lemma, for
   `|g ζ| ≤ A (1 + |ζ| e^{-π|Im ζ|/2}) e^{π|Im ζ|}`.
+* One residue computation, `IsSineTypeSeq.integral_line_sub_eq_sum_residues` (two lines `c < c'`, integrand
+  `g(ζ)(1/(x-ζ) + 1/ζ)/S(ζ)`), serves item 1 (`lineKernel_sub_lineKernel`, with `g = 1`) and item 7
+  (`hilbertSum_eq_integral_sub`).
+* Items 4 and 6 are split into `lineKernel_sub_succ`, `exists_norm_lineKernel_le`, `exists_norm_term_le`,
+  `sum_Icc_sub_mul_of_jumps` and `exists_norm_tsum_integral_le`, `exists_norm_le_of_hasSum_deriv`.
+  Item 2 is split into `exists_blocks`, `sub_eq_of_repr`, `hasDerivAt_of_repr`, `exists_norm_deriv_le_of_repr`
+  and `memLip_of_norm_deriv_le_weight`; `hasSum_deriv_of_tendstoLocallyUniformly` is shared by items 3 and 6.
+* The bound `∑ 1/(1+|x-l n|²) ≤ K` (`exists_tsum_inv_one_add_sq_le`) and the choice of one of two lines
+  (`exists_abs_sub_eq_le_abs_sub`) are in `Sequences.lean`, shared with `InterpolationSufficiency.lean`.

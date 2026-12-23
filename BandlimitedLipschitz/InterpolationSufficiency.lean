@@ -192,17 +192,6 @@ private lemma norm_lineCauchy_le_of_near (hτ : 0 < τ) {q : ℂ → ℂ} {a c c
         rw [discConst]
         ring
 
-/-- One of the two lines `Re z = c ± d` is at distance at least `d` from a given abscissa. -/
-private lemma exists_far_line (s c : ℝ) {d : ℝ} (hd : 0 ≤ d) :
-    ∃ c' : ℝ, |c' - c| = d ∧ d ≤ |s - c'| := by
-  rcases le_total s c with h | h
-  · refine ⟨c + d, by rw [add_sub_cancel_left, abs_of_nonneg hd], ?_⟩
-    rw [abs_of_nonpos (by linarith)]
-    linarith
-  · refine ⟨c - d, by rw [sub_sub_cancel_left, abs_neg, abs_of_nonneg hd], ?_⟩
-    rw [abs_of_nonneg (by linarith)]
-    linarith
-
 /-- One elementary solution before normalization: the block of `q` on the line `Re z = c`, with
 its values on `l` and the bound of its derivative. The constants do not depend on `k`. -/
 private lemma exists_solution (hτ : 0 < τ) (hl : StrictMono l) {q : ℂ → ℂ}
@@ -236,7 +225,7 @@ private lemma exists_solution (hτ : 0 < τ) (hl : StrictMono l) {q : ℂ → �
         linarith [hl.monotone this]
     simp [hiff]
   -- the farther of the two lines
-  obtain ⟨c', hc', hfar⟩ := exists_far_line z.re c (d := κ / 2) (by positivity)
+  obtain ⟨c', hc', hfar⟩ := exists_abs_sub_eq_le_abs_sub z.re c (d := κ / 2) (by positivity)
   have hc'2 := abs_le.1 hc'.le
   set e : ℂ := if c' < z.re then 1 else 0 with he
   have hsph : ∀ w ∈ Metric.sphere z (κ / 4), ‖Φ w - e‖ ≤
@@ -381,50 +370,6 @@ private lemma exp_half_le_mul_norm_dslope_of_strip {S : ℂ → ℂ} {Z : Set �
 
 /-! ### Summation -/
 
-/-- `∑ 1 / (1 + |x - l k|²)` is bounded uniformly in `x` for a separated sequence. -/
-private lemma exists_tsum_le (hl : StrictMono l) (hs : IsSeparated (range l)) :
-    ∃ K : ℝ, ∀ x : ℝ, Summable (fun k : ℤ ↦ 1 / (1 + |x - l k| ^ 2)) ∧
-      ∑' k : ℤ, 1 / (1 + |x - l k| ^ 2) ≤ K := by
-  obtain ⟨δ, hδ, h⟩ := hs
-  have hg : Summable fun n : ℤ ↦ (3 + 2 / δ ^ 2) * (1 / (1 + (n : ℝ) ^ 2)) := by
-    refine Summable.mul_left _ ?_
-    have h2 : Summable fun n : ℤ ↦ 1 / (n : ℝ) ^ 2 :=
-      Real.summable_one_div_int_pow.2 one_lt_two
-    have h0 : Summable fun n : ℤ ↦ if n = 0 then (1 : ℝ) else 0 := (hasSum_ite_eq 0 1).summable
-    refine Summable.of_nonneg_of_le (fun n ↦ by positivity) (fun n ↦ ?_) (h2.add h0)
-    rcases eq_or_ne n 0 with rfl | hn
-    · simp
-    · rw [ite_eq_right hn, add_zero]
-      have : (0 : ℝ) < (n : ℝ) ^ 2 := by positivity
-      gcongr
-      linarith
-  refine ⟨∑' n : ℤ, (3 + 2 / δ ^ 2) * (1 / (1 + (n : ℝ) ^ 2)), fun x ↦ ?_⟩
-  set e : ℤ → ℤ := fun k ↦ ⌊(x - l k) / δ⌋
-  have hinj : Function.Injective e := by
-    intro i j hij
-    by_contra hne
-    have h1 := h _ (mem_range_self i) _ (mem_range_self j) (hl.injective.ne hne)
-    have h3 := Int.abs_sub_lt_one_of_floor_eq_floor hij
-    rw [← sub_div, abs_div, abs_of_pos hδ, div_lt_one hδ, sub_sub_sub_cancel_left,
-      abs_sub_comm] at h3
-    exact absurd h3 (not_lt.2 h1)
-  have hle : ∀ k, 1 / (1 + |x - l k| ^ 2) ≤ (3 + 2 / δ ^ 2) * (1 / (1 + (e k : ℝ) ^ 2)) := by
-    intro k
-    rw [sq_abs, mul_one_div, div_le_div_iff₀ (by positivity) (by positivity), one_mul]
-    set t : ℝ := x - l k
-    have h1 : (e k : ℝ) ≤ t / δ := Int.floor_le _
-    have h2 : t / δ < e k + 1 := Int.lt_floor_add_one _
-    have h3 : (e k : ℝ) ^ 2 ≤ 2 * (t / δ) ^ 2 + 2 := by
-      nlinarith [sq_nonneg (t / δ + (t / δ - e k))]
-    have h4 : (t / δ) ^ 2 = t ^ 2 / δ ^ 2 := div_pow _ _ _
-    have h5 : (3 + 2 / δ ^ 2) * (1 + t ^ 2) = 3 + 2 * (t ^ 2 / δ ^ 2) + 3 * t ^ 2 + 2 / δ ^ 2 := by
-      ring
-    have h6 : 0 ≤ 2 / δ ^ 2 := by positivity
-    nlinarith [sq_nonneg t]
-  have hsum : Summable fun k : ℤ ↦ 1 / (1 + |x - l k| ^ 2) :=
-    Summable.of_nonneg_of_le (fun k ↦ by positivity) hle (hg.comp_injective hinj)
-  exact ⟨hsum, hsum.tsum_le_tsum_of_inj e hinj (fun n _ ↦ by positivity) hle hg⟩
-
 /-- The Weierstrass test for the series (12): functions which vanish at `0`, with derivatives
 bounded by a summable family, have a uniformly convergent series on the discs. -/
 private lemma tendstoUniformlyOn_sum_mul {Φ : ℤ → ℂ → ℂ} {C M R : ℝ} {b : ℤ → ℂ} (hτ : 0 ≤ τ)
@@ -547,7 +492,7 @@ theorem exists_tendstoLocallyUniformly_sum (hτ : 0 < τ) (hl : StrictMono l)
     {b : ℤ → ℂ} {M : ℝ} (hb : ∀ k, ‖b k‖ ≤ M) :
     ∃ F : ℂ → ℂ, MemLip τ F ∧ (∀ j : ℤ, F (l (j + 1)) - F (l j) = b j) ∧
       TendstoLocallyUniformly (fun (s : Finset ℤ) z ↦ ∑ k ∈ s, b k * Φ k z) F atTop := by
-  obtain ⟨K, hK⟩ := exists_tsum_le hl hs
+  obtain ⟨K, hK⟩ := exists_tsum_inv_one_add_sq_le hl hs
   have hM : 0 ≤ M := (norm_nonneg _).trans (hb 0)
   have hC : 0 ≤ C := by
     have h := (norm_nonneg _).trans ((hΦ 0).2.2.2 0)

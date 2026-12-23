@@ -6,11 +6,15 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import BandlimitedLipschitz.Basic
+public import BandlimitedLipschitz.Sequences
+public import TauCeti.Analysis.SpecialFunctions.ImproperIntegrals
+public import TauCeti.MeasureTheory.Integral.Exp.Decay
 
 /-!
 # Elementary estimates for Section 5
 
-Sequences with gaps bounded below, two integrals on the line and a criterion of exponential type.
+Sequences with gaps bounded below, the value of one integral on the line and a criterion of
+exponential type.
 -/
 
 open Set Filter Topology AnalysisToolkit MeasureTheory
@@ -36,7 +40,8 @@ theorem exists_mul_one_add_abs_le {κ R : ℝ} (hκ : 0 < κ) (hR : 0 ≤ R) :
 
 variable {l : ℤ → ℝ} {δ : ℝ}
 
-theorem mul_sub_le_of_gap (hgap : ∀ n, δ ≤ l (n + 1) - l n) {p q : ℤ} (hpq : p ≤ q) :
+/-- Gaps at least `δ` give `l q - l p ≥ δ (q - p)`. -/
+private theorem mul_sub_le_of_gap (hgap : ∀ n, δ ≤ l (n + 1) - l n) {p q : ℤ} (hpq : p ≤ q) :
     δ * ((q : ℝ) - p) ≤ l q - l p := by
   induction q, hpq using Int.leInduction with
   | base => simp
@@ -45,6 +50,7 @@ theorem mul_sub_le_of_gap (hgap : ∀ n, δ ≤ l (n + 1) - l n) {p q : ℤ} (hp
     push_cast
     nlinarith
 
+/-- A sequence with gaps bounded below tends to `+∞`. -/
 theorem tendsto_atTop_of_gap (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l n) :
     Tendsto l atTop atTop := by
   have h : Tendsto (fun n : ℤ ↦ δ * (n : ℝ) + l 0) atTop atTop :=
@@ -55,6 +61,7 @@ theorem tendsto_atTop_of_gap (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l 
   rw [Int.cast_zero, sub_zero] at this
   linarith
 
+/-- A sequence with gaps bounded below tends to `-∞` at `-∞`. -/
 theorem tendsto_atBot_of_gap (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l n) :
     Tendsto l atBot atBot := by
   have h : Tendsto (fun n : ℤ ↦ δ * (n : ℝ) + l 0) atBot atBot :=
@@ -65,7 +72,7 @@ theorem tendsto_atBot_of_gap (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l 
   rw [Int.cast_zero, zero_sub, mul_neg] at this
   linarith
 
-/-- The set of the indices before `x` is nonempty and bounded above. -/
+/-- For positive gaps, `x` lies in `(l m, l (m + 1)]`, where `m = lastBefore l x`. -/
 theorem lastBefore_spec (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l n) (x : ℝ) :
     l (lastBefore l x) < x ∧ x ≤ l (lastBefore l x + 1) := by
   have hne : {n : ℤ | l n < x}.Nonempty :=
@@ -77,80 +84,84 @@ theorem lastBefore_spec (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l n) (x
   have h' : lastBefore l x + 1 ≤ lastBefore l x := le_csSup hbdd h
   omega
 
-theorem summable_inv_one_add_int_sq : Summable fun n : ℤ ↦ 1 / (1 + (n : ℝ) ^ 2) := by
-  refine Summable.of_nonneg_of_le (fun n ↦ by positivity) (fun n ↦ ?_)
-    ((Real.summable_one_div_int_pow.2 one_lt_two).add
-      (summable_of_ne_finset_zero (s := {0}) (f := fun n : ℤ ↦ if n = 0 then (1 : ℝ) else 0)
-        fun n hn ↦ ite_eq_right (by simpa using hn)))
-  rcases eq_or_ne n 0 with rfl | hn
-  · simp
-  · have : (0 : ℝ) < (n : ℝ) ^ 2 := by
-      have : (n : ℝ) ≠ 0 := by exact_mod_cast hn
-      positivity
-    rw [ite_eq_right hn, add_zero]
-    exact one_div_le_one_div_of_le this (by linarith)
+/-- A sequence with gaps at least `δ > 0` has separated range. -/
+theorem isSeparated_range_of_gap (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l n) :
+    IsSeparated (range l) := by
+  have key : ∀ i j : ℤ, i < j → δ ≤ l j - l i := fun i j hij ↦ by
+    have h1 := mul_sub_le_of_gap hgap hij.le
+    have h2 : (1 : ℝ) ≤ (j : ℝ) - i := by
+      have : (i : ℝ) + 1 ≤ j := by exact_mod_cast hij
+      linarith
+    nlinarith
+  refine ⟨δ, hδ, ?_⟩
+  rintro _ ⟨n, rfl⟩ _ ⟨m, rfl⟩ hne
+  rcases lt_trichotomy n m with h | rfl | h
+  · rw [abs_sub_comm]
+    exact (key n m h).trans (le_abs_self _)
+  · exact absurd rfl hne
+  · exact (key m n h).trans (le_abs_self _)
 
 /-- `∑ 1 / (1 + |x - l n|)²` is bounded uniformly in `x`. -/
 theorem exists_tsum_inv_sq_le (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l n) :
     ∃ K : ℝ, ∀ x : ℝ, Summable (fun n ↦ 1 / (1 + |x - l n|) ^ 2) ∧
       ∑' n, 1 / (1 + |x - l n|) ^ 2 ≤ K := by
-  set d : ℝ := min 1 δ
-  have hd0 : 0 < d := lt_min one_pos hδ
-  refine ⟨∑' n : ℤ, 2 / d ^ 2 * (1 / (1 + (n : ℝ) ^ 2)), fun x ↦ ?_⟩
-  set m := lastBefore l x with hm
-  obtain ⟨h1, h2⟩ := lastBefore_spec hδ hgap x
-  rw [← hm] at h1 h2
-  have key : ∀ n, 1 / (1 + |x - l n|) ^ 2 ≤ 2 / d ^ 2 * (1 / (1 + ((n - m : ℤ) : ℝ) ^ 2)) := by
-    intro n
-    have main : d ^ 2 * (1 + ((n - m : ℤ) : ℝ) ^ 2) ≤ 2 * (1 + |x - l n|) ^ 2 := by
-      have hd1 : d ≤ 1 := min_le_left _ _
-      have hdδ : d ≤ δ := min_le_right _ _
-      rcases le_or_gt n m with h | h
-      · have hk : (0 : ℝ) ≤ (m : ℝ) - n := by
-          have : (n : ℝ) ≤ m := by exact_mod_cast h
-          linarith
-        have h3 : d * (1 + ((m : ℝ) - n)) ≤ 1 + |x - l n| := by
-          have := mul_sub_le_of_gap hgap h
-          have := le_abs_self (x - l n)
-          nlinarith [mul_le_mul_of_nonneg_right hdδ hk]
-        have h4 := pow_le_pow_left₀ (by positivity) h3 2
-        push_cast
-        nlinarith [mul_nonneg (sq_nonneg d) hk, sq_nonneg (1 + |x - l n|)]
-      · have hk : (1 : ℝ) ≤ (n : ℝ) - m := by
-          have : (m : ℝ) + 1 ≤ n := by exact_mod_cast h
-          linarith
-        have h3 : d * ((n : ℝ) - m) ≤ 1 + |x - l n| := by
-          have := mul_sub_le_of_gap hgap (show m + 1 ≤ n by omega)
-          have := neg_le_abs (x - l n)
-          push_cast at *
-          nlinarith [mul_le_mul_of_nonneg_right hdδ (sub_nonneg.2 hk)]
-        have h4 := pow_le_pow_left₀ (mul_nonneg hd0.le (by linarith)) h3 2
-        have h5 : (1 : ℝ) ≤ ((n : ℝ) - m) ^ 2 := by nlinarith
-        push_cast
-        nlinarith [mul_le_mul_of_nonneg_left h5 (sq_nonneg d)]
-    rw [div_mul_div_comm, mul_one, div_le_div_iff₀ (by positivity) (by positivity)]
+  have hl : StrictMono l := strictMono_int_of_lt_succ fun n ↦ by linarith [hgap n]
+  obtain ⟨K, hK⟩ := exists_tsum_inv_one_add_sq_le hl (isSeparated_range_of_gap hδ hgap)
+  refine ⟨K, fun x ↦ ?_⟩
+  have key : ∀ n, 1 / (1 + |x - l n|) ^ 2 ≤ 1 / (1 + |x - l n| ^ 2) := fun n ↦
+    one_div_le_one_div_of_le (by positivity) (by nlinarith [abs_nonneg (x - l n)])
+  have hs := Summable.of_nonneg_of_le (fun n ↦ by positivity) key (hK x).1
+  exact ⟨hs, (hs.tsum_le_tsum key (hK x).1).trans (hK x).2⟩
+
+/-- If `c` lies between `l m` and `l (m + 1)`, the terms after `c` are those of index `> m`. -/
+theorem lt_iff_of_mem_gap (hl : StrictMono l) {m : ℤ} {c : ℝ} (h1 : l m < c)
+    (h2 : c < l (m + 1)) (n : ℤ) : (c < l n ↔ m < n) ∧ (l n < c ↔ n ≤ m) := by
+  rcases le_or_gt n m with h | h
+  · have := (hl.monotone h).trans_lt h1
+    exact ⟨iff_of_false this.not_gt h.not_gt, iff_of_true this h⟩
+  · have := h2.trans_le (hl.monotone (show m + 1 ≤ n by omega))
+    exact ⟨iff_of_true this h, iff_of_false this.not_gt h.not_ge⟩
+
+/-- If `y` stays at distance `2s` from `a`, then it stays at distance `s` from `a + s`. -/
+theorem le_abs_add_sub {s a y : ℝ} (hs : 0 ≤ s) (h : 2 * s ≤ |y - a|) : s ≤ |a + s - y| := by
+  have h1 := abs_sub_le y (a + s) a
+  rw [add_sub_cancel_left, abs_of_nonneg hs, abs_sub_comm y (a + s)] at h1
+  linarith
+
+/-- If `|a| ≥ 2s`, then `|a + s| ≥ s`. -/
+theorem le_abs_add_of_two_mul_le {s a : ℝ} (hs : 0 ≤ s) (h : 2 * s ≤ |a|) : s ≤ |a + s| := by
+  simpa using le_abs_add_sub (y := 0) hs (by simpa using h)
+
+/-- Lines `l n + s` with `2s` below the gaps separate a point `y`, at distance `2s` from the
+sequence, from the same indices as the sequence does. -/
+theorem add_lt_iff_le_lastBefore {s y : ℝ} (hs : 0 < s) (hgap : ∀ n, 2 * s ≤ l (n + 1) - l n)
+    (hy : ∀ n, 2 * s ≤ |y - l n|) (n : ℤ) : l n + s < y ↔ n ≤ lastBefore l y := by
+  have hl : StrictMono l := strictMono_int_of_lt_succ fun n ↦ by linarith [hgap n]
+  obtain ⟨h1, h2⟩ := lastBefore_spec (by positivity : 0 < 2 * s) hgap y
+  have h3 : l n + s < y ↔ l n < y := by
+    refine ⟨fun h ↦ by linarith, fun h ↦ ?_⟩
+    have := hy n
+    rw [abs_of_pos (sub_pos.2 h)] at this
     linarith
-  have hs : Summable fun n : ℤ ↦ 2 / d ^ 2 * (1 / (1 + (n : ℝ) ^ 2)) :=
-    summable_inv_one_add_int_sq.mul_left _
-  have hs' : Summable fun n : ℤ ↦ 2 / d ^ 2 * (1 / (1 + ((n - m : ℤ) : ℝ) ^ 2)) :=
-    (Equiv.subRight m).summable_iff.2 hs
-  have hsum := Summable.of_nonneg_of_le (fun n ↦ by positivity) key hs'
-  refine ⟨hsum, (hsum.tsum_le_tsum key hs').trans_eq ?_⟩
-  exact (Equiv.subRight m).tsum_eq fun n : ℤ ↦ 2 / d ^ 2 * (1 / (1 + (n : ℝ) ^ 2))
+  rw [h3]
+  refine ⟨fun h ↦ ?_, fun h ↦ (hl.monotone h).trans_lt h1⟩
+  have := hl.lt_iff_lt.1 (h.trans_le h2)
+  omega
 
-/-! ### Two integrals on the line -/
+/-- A sequence `u n = O(1 / (1 + |l n|))` tends to zero if the gaps of `l` are bounded below. -/
+theorem tendsto_zero_of_norm_le_div (hδ : 0 < δ) (hgap : ∀ n, δ ≤ l (n + 1) - l n)
+    {u : ℤ → ℂ} {C : ℝ} (hu : ∀ n, ‖u n‖ ≤ C / (1 + |l n|)) :
+    Tendsto u cofinite (𝓝 0) := by
+  have h : Tendsto (fun n ↦ |l n|) cofinite atTop := by
+    rw [Int.cofinite_eq]
+    exact tendsto_sup.2 ⟨tendsto_abs_atBot_atTop.comp (tendsto_atBot_of_gap hδ hgap),
+      tendsto_abs_atTop_atTop.comp (tendsto_atTop_of_gap hδ hgap)⟩
+  exact squeeze_zero_norm hu
+    (tendsto_const_nhds.div_atTop (tendsto_atTop_add_const_left _ _ h))
 
-theorem integral_exp_neg_mul_abs {a : ℝ} (ha : 0 < a) :
-    ∫ t : ℝ, Real.exp (-a * |t|) = 2 / a := by
-  rw [integral_comp_abs (f := fun t ↦ Real.exp (-a * t)),
-    integral_exp_mul_Ioi (neg_neg_of_pos ha)]
-  simp only [mul_zero, Real.exp_zero]
-  field_simp
+/-! ### An integral on the line -/
 
-theorem integrable_exp_neg_mul_abs {a : ℝ} (ha : 0 < a) :
-    Integrable fun t : ℝ ↦ Real.exp (-a * |t|) :=
-  .of_integral_ne_zero (by rw [integral_exp_neg_mul_abs ha]; positivity)
-
+/-- `∫ dt / (c² + t²) = π / |c|`. -/
 theorem integral_inv_sq_add_sq {c : ℝ} (hc : c ≠ 0) :
     ∫ t : ℝ, (c ^ 2 + t ^ 2)⁻¹ = Real.pi / |c| := by
   have h : (fun t : ℝ ↦ (c ^ 2 + t ^ 2)⁻¹) = fun t ↦ (c ^ 2)⁻¹ * (1 + (c⁻¹ * t) ^ 2)⁻¹ := by
@@ -163,14 +174,10 @@ theorem integral_inv_sq_add_sq {c : ℝ} (hc : c ≠ 0) :
   have : |c| ≠ 0 := abs_ne_zero.2 hc
   field_simp
 
-theorem integrable_inv_sq_add_sq {c : ℝ} (hc : c ≠ 0) :
-    Integrable fun t : ℝ ↦ (c ^ 2 + t ^ 2)⁻¹ :=
-  .of_integral_ne_zero (by
-    rw [integral_inv_sq_add_sq hc]
-    exact div_ne_zero Real.pi_ne_zero (abs_ne_zero.2 hc))
-
 /-! ### Exponential type from a bound of the derivative -/
 
+/-- An entire function with `‖f' z‖ ≤ C e^{τ |Im z|} (1 + ‖z‖)` has exponential type at most
+`τ`. -/
 theorem isExpTypeLE_of_norm_deriv_le {f : ℂ → ℂ} {τ C : ℝ} (hτ : 0 ≤ τ)
     (hf : Differentiable ℂ f)
     (hb : ∀ z, ‖deriv f z‖ ≤ C * Real.exp (τ * |z.im|) * (1 + ‖z‖)) : IsExpTypeLE τ f := by
