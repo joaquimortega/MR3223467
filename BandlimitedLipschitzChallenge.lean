@@ -134,13 +134,13 @@ end
 end
 
 run_cmd do
-  let source := `BandlimitedLipschitz.Traces
+  let source := `BandlimitedLipschitz.Traces.Blocks
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
 
 section
 
-open Set Filter Topology AnalysisToolkit
+open Set Filter Topology AnalysisToolkit MeasureTheory
 
 open scoped ENNReal NNReal
 
@@ -259,7 +259,7 @@ run_cmd do
 
 section
 
-open Set Filter Topology AnalysisToolkit
+open Set Filter Topology AnalysisToolkit MeasureTheory
 
 open scoped ENNReal NNReal
 
