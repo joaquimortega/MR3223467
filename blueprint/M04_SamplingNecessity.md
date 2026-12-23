@@ -13,3 +13,8 @@ Dependencies: M01–M03.
 6. **Claim 4**, corrected (N-04). `Σ = Γ₁ ∪ Γ₂`, `Σ' = Γ₁ ∪ φ(Γ₂)`. The map `ψ = id` on `Γ₁`, `φ` on `Γ₂` is a bijection `Σ → Σ'` that moves points at most `ε`; apply 3 in both directions. With the Hausdorff distance and `2ε` smaller than the separations, every `x ∈ Γ₂` has exactly one `ε`-neighbour in `Γ₂'`, and this defines a bijection.
 7. **Corollary 2.** Let `Λ` have at most two points in intervals of length `η`, `ε = min(ε₀, η/8, 1/(2τK))`. The points of `secondPoints Λ ε` are moved by `+ε`; the others stay. For `y` second, with left neighbour `x`, `y - x < ε`: all other points are at distance `≥ η/2` from both. After the move `y + ε - x ≥ ε`. Two points that are not moved are at distance `≥ ε`, and so are two moved points (`separated_diff_secondPoints`, with `2ε ≤ η`). If `y` is moved and `z` is neither moved nor the partner of `y`, the new distance is at least `η/2 - ε ≥ ε`. So `φ(Λ)` is `ε`-separated and `φ` is injective, and by 3 `K(φ(Λ)) < ∞`.
 8. **Theorem 2, necessity.** `S ⊆ Λ` from Corollary 1, `φ(S)` from Corollary 2, `D⁻(φ(S)) > τ/π` by Claim 2, `D⁻(S) = D⁻(φ(S))` by `lowerDensity_image_of_abs_sub_le`.
+
+## Implementation notes
+
+* M04.1 is formalized with the test function of the referee (reviews/rvA_M01-M07.md, A5), `F(z) = (z-ξ) s(τ(z-ξ)/2)²` with `s(w) = sin w / w`.
+  With `u = x - ξ` it is `F(x) = 4 sin²(τu/2)/(τ²u)`, and for all `|u|, |v| ≥ R` one has `|F(x)-F(y)| ≤ (4/τ²)(τ/R + 1/R²)|x-y|`.
